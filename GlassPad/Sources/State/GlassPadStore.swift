@@ -25,7 +25,7 @@ struct LayoutUndoSnapshot: Equatable, Sendable {
 @MainActor
 @Observable
 final class GlassPadStore {
-    static let currentAppVersion = "1.2.2"
+    static let currentAppVersion = "1.3.1"
 
     // MARK: - Persisted Domain State
     private(set) var allApps: [AppItem] = []
