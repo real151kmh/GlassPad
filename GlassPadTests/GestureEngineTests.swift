@@ -441,4 +441,43 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(GestureEngine.accessibilityPermissionTitle(macOSMajorVersion: 26), "Accessibility")
         XCTAssertEqual(GestureEngine.accessibilityPermissionTitle(macOSMajorVersion: 15), "Accessibility")
     }
+
+    @MainActor
+    func testSpotlightTrackpadAppBrowseConflictOverrideOnMacOS26Plus() {
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.useHardwareLaunchpadKey = false
+        config.enabledGestures = [.pinchIn4, .pinchOutDismiss]
+
+        // On macOS 26/27, turning off Apps writes com.apple.Spotlight.trackpadAppBrowseEnabled = false
+        // even while TrackpadFourFingerPinchGesture stays 2 because Show Desktop shares it.
+        let disabledSnapshot = SystemGesturePrefsSnapshot(
+            showLaunchpadGestureEnabled: nil,
+            showDesktopGestureEnabled: true,
+            fourFingerPinchGesture: 2,
+            fiveFingerPinchGesture: 2,
+            trackpadAppBrowseEnabled: false
+        )
+        let disabledConflicts = GestureEngine.resolveSystemConflicts(
+            for: config,
+            snapshot: disabledSnapshot,
+            isMacOS26OrLater: true
+        )
+        XCTAssertEqual(disabledConflicts.first(where: { $0.id == "pinch-in-launchpad" })?.isEnabledInMacOS, false)
+        XCTAssertEqual(disabledConflicts.first(where: { $0.id == "pinch-out-desktop" })?.isEnabledInMacOS, true)
+
+        let enabledSnapshot = SystemGesturePrefsSnapshot(
+            showLaunchpadGestureEnabled: nil,
+            showDesktopGestureEnabled: true,
+            fourFingerPinchGesture: 2,
+            fiveFingerPinchGesture: 2,
+            trackpadAppBrowseEnabled: true
+        )
+        let enabledConflicts = GestureEngine.resolveSystemConflicts(
+            for: config,
+            snapshot: enabledSnapshot,
+            isMacOS26OrLater: true
+        )
+        XCTAssertEqual(enabledConflicts.first(where: { $0.id == "pinch-in-launchpad" })?.isEnabledInMacOS, true)
+    }
 }

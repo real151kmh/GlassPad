@@ -183,6 +183,7 @@ struct OnboardingWizardView: View {
                 )
             }
             .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
@@ -252,6 +253,7 @@ struct OnboardingWizardView: View {
                 .pickerStyle(.segmented)
             }
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
@@ -259,7 +261,7 @@ struct OnboardingWizardView: View {
     // MARK: - Step 3: Shortcuts & Trackpad Triggers
 
     private var stepTriggers: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("How Should GlassPad Open?")
                     .font(.headline)
@@ -268,7 +270,7 @@ struct OnboardingWizardView: View {
                     .foregroundStyle(.secondary)
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Global Keyboard Shortcut")
@@ -312,6 +314,7 @@ struct OnboardingWizardView: View {
                 }
             }
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
@@ -384,8 +387,18 @@ struct OnboardingWizardView: View {
                     } else {
                         ForEach(gestureEngine.systemConflicts) { conflict in
                             HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: conflict.isEnabledInMacOS == false ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                                    .foregroundStyle(conflict.isEnabledInMacOS == false ? .green : .orange)
+                                let iconName: String = switch conflict.isEnabledInMacOS {
+                                case .some(true): "exclamationmark.triangle.fill"
+                                case .some(false): "checkmark.circle.fill"
+                                case .none: "info.circle"
+                                }
+                                let iconColor: Color = switch conflict.isEnabledInMacOS {
+                                case .some(true): .orange
+                                case .some(false): .green
+                                case .none: .secondary
+                                }
+                                Image(systemName: iconName)
+                                    .foregroundStyle(iconColor)
                                     .padding(.top, 2)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(conflict.macOSSettingName)
@@ -515,6 +528,7 @@ struct OnboardingWizardView: View {
                 }
             }
             .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .onAppear {

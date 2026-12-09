@@ -59,7 +59,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
         let hosting = NSHostingController(rootView: wizard)
         let created = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 572),
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 644),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -67,11 +67,12 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         created.title = "GlassPad Setup"
         created.titlebarAppearsTransparent = true
         created.titleVisibility = .hidden
-        created.minSize = NSSize(width: 640, height: 530)
-        created.maxSize = NSSize(width: 740, height: 640)
+        created.minSize = NSSize(width: 640, height: 600)
+        created.maxSize = NSSize(width: 740, height: 700)
         created.isReleasedWhenClosed = false
         created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         created.contentViewController = hosting
+        created.setContentSize(NSSize(width: 680, height: 644))
         created.delegate = self
 
         if let targetScreen = preferredScreen ?? NSScreen.main {

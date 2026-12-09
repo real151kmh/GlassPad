@@ -11,7 +11,7 @@ ARCHIVE_PATH="${BUILD_ROOT}/GlassPad.xcarchive"
 DIST_DIR="${PROJECT_ROOT}/dist"
 STAGING_DIR="${BUILD_ROOT}/dmg_staging"
 RW_DMG="${BUILD_ROOT}/GlassPad-temp.dmg"
-FINAL_DMG="${DIST_DIR}/GlassPad-1.2.0-by-151kmh.dmg"
+FINAL_DMG="${DIST_DIR}/GlassPad-1.2.1-by-151kmh.dmg"
 APP_DIST="${DIST_DIR}/GlassPad.app"
 VOLUME_NAME="GlassPad"
 

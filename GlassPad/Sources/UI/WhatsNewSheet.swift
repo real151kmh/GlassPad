@@ -28,12 +28,26 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.2.0 Highlights"
+        case highlights = "1.2.1 Highlights"
         case fullHistory = "Full History (0.1 → 1.2)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.2.1",
+            build: 14,
+            title: "macOS 27 Conflict Sync, Tahoe Blur Legibility & Setup Polish",
+            channel: .stable,
+            summary: "Follow-up polish release from live macOS 27.2.1 inspection fixing macOS 26/27 Apps gesture conflict detection, Tahoe clear-glass text bleed, Battery Saver scrim legibility, Setup card/height clipping, and Settings titlebar truncation.",
+            changes: [
+                "Added `com.apple.Spotlight` (`trackpadAppBrowseEnabled`) and distributed Trackpad/Menu gesture notifications to `GestureEngine` so turning off the macOS 26/27 Apps trackpad pinch updates conflict badges accurately in real time.",
+                "Switched `macOS 26 (Tahoe)` full-window `NSGlassEffectView` to single-pass `.regular` with a lighter, cooler translucent scrim and crisper rim so background text blurs cleanly without stacking a second live blur.",
+                "Raised the Battery Saver flat scrim opacity (`0.96`) and skipped scroll-edge fade effects during Battery Saver to eliminate faint text bleed and extra compositing.",
+                "Enlarged First-Time Setup (`680 × 644`) so Step 3's Toggle GlassPad controls stay completely unclipped, stretched Steps 1–2 cards to full width, and used neutral info badges for unknown shortcut states in Step 4.",
+                "Enforced `820 × 660` default Settings content sizing (`780 × 580` minimum) so unified titlebar labels (`Gestures & Shortcuts`, `Battery & Performance`, `Backup & Diagnostics`) never truncate."
+            ]
+        ),
         ChangelogRelease(
             version: "1.2.0",
             build: 13,

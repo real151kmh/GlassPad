@@ -41,14 +41,16 @@ struct SystemGesturePrefsSnapshot: Equatable, Sendable {
     var threeFingerTapGesture: Int?
     var symbolicHotKey160Enabled: Bool? = nil
     var threeFingerDragEnabled: Bool? = nil
+    var trackpadAppBrowseEnabled: Bool? = nil
 
     static func readCurrent() -> SystemGesturePrefsSnapshot {
         let dockDomain = "com.apple.dock"
         let appleMTDomain = "com.apple.AppleMultitouchTrackpad"
         let btMTDomain = "com.apple.driver.AppleBluetoothMultitouch.trackpad"
         let symDomain = "com.apple.symbolichotkeys"
+        let spotlightDomain = "com.apple.Spotlight"
 
-        for domain in [dockDomain, appleMTDomain, btMTDomain, symDomain] {
+        for domain in [dockDomain, appleMTDomain, btMTDomain, symDomain, spotlightDomain] {
             let cfDom = domain as CFString
             CFPreferencesAppSynchronize(cfDom)
             CFPreferencesSynchronize(cfDom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
@@ -59,6 +61,7 @@ struct SystemGesturePrefsSnapshot: Equatable, Sendable {
         let applePlist = readPlistDict(domain: appleMTDomain)
         let btPlist = readPlistDict(domain: btMTDomain)
         let symPlist = readPlistDict(domain: symDomain)
+        let spotlightPlist = readPlistDict(domain: spotlightDomain)
 
         func readValue(_ key: String, domain: String, plist: [String: Any]?) -> Any? {
             let cfKey = key as CFString
@@ -129,7 +132,8 @@ struct SystemGesturePrefsSnapshot: Equatable, Sendable {
                 "com.apple.trackpad.threeFingerTapGesture",
             ]),
             symbolicHotKey160Enabled: hotKey160Enabled,
-            threeFingerDragEnabled: drag3Enabled
+            threeFingerDragEnabled: drag3Enabled,
+            trackpadAppBrowseEnabled: readBool("trackpadAppBrowseEnabled", domain: spotlightDomain, plist: spotlightPlist)
         )
     }
 
@@ -348,7 +352,8 @@ final class GestureEngine {
                 self?.refreshPermissions(restartTapIfNeeded: true)
             }
         }
-        let axDistributedToken = DistributedNotificationCenter.default().addObserver(
+        let center = DistributedNotificationCenter.default()
+        let axDistributedToken = center.addObserver(
             forName: Notification.Name("com.apple.accessibility.api"),
             object: nil,
             queue: .main
@@ -357,8 +362,24 @@ final class GestureEngine {
                 self?.refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
             }
         }
+        let gestureNotifyNames = [
+            "com.apple.AppleMenuGesturesDidChangeNotification",
+            "com.apple.AppleMultitouchTrackpadDomainDidChangeNotification",
+            "com.apple.settings.trackpad.NavigationGestureModelDidChange",
+        ]
+        let gestureTokens = gestureNotifyNames.map { rawName in
+            center.addObserver(
+                forName: Notification.Name(rawName),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshPermissions(restartTapIfNeeded: false)
+                }
+            }
+        }
         activeAppObserver.workspaceTokens = [activeToken, keyWindowToken]
-        activeAppObserver.distributedTokens = [axDistributedToken]
+        activeAppObserver.distributedTokens = [axDistributedToken] + gestureTokens
     }
 
     nonisolated deinit {
@@ -375,7 +396,7 @@ final class GestureEngine {
         macOSMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     ) -> String {
         macOSMajorVersion >= 27
-            ? "Listed under Privacy & Security → Accessibility / Device Control. Lets GlassPad intercept and override macOS gestures."
+            ? "Listed under Privacy & Security → Device Control and Data Access. Lets GlassPad intercept and override macOS gestures."
             : "Required to block and override matching macOS gestures globally."
     }
 
@@ -707,19 +728,18 @@ final class GestureEngine {
                     title = "4-Finger Pinch In"
                 }
 
+                let explicitAppLauncherPref = isMacOS26OrLater
+                    ? (snapshot.trackpadAppBrowseEnabled ?? snapshot.showLaunchpadGestureEnabled)
+                    : snapshot.showLaunchpadGestureEnabled
                 let enabledState: Bool?
-                if snapshot.showLaunchpadGestureEnabled == false {
-                    enabledState = false
+                if let explicitAppLauncherPref {
+                    enabledState = explicitAppLauncherPref
                 } else {
                     let states = [
                         hasPinchIn4 ? snapshot.fourFingerPinchGesture.map { $0 != 0 } : nil,
                         hasPinchIn5 ? snapshot.fiveFingerPinchGesture.map { $0 != 0 } : nil,
                     ].compactMap { $0 }
-                    if !states.isEmpty {
-                        enabledState = states.contains(true)
-                    } else {
-                        enabledState = snapshot.showLaunchpadGestureEnabled
-                    }
+                    enabledState = states.isEmpty ? nil : states.contains(true)
                 }
 
                 let settingName = isMacOS26OrLater ? "Apps" : "Launchpad"

@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.2.1`** | **14** | **Release** | macOS 26/27 Apps Gesture Conflict Sync, Tahoe Blur Legibility, Battery Saver Scrim, Setup Height & Settings Titlebar Width Fix |
 | **`1.2.0`** | **13** | **Release** | GPU & Battery Saver Overhaul, Live Gesture Sync, Action-Grouped Gestures, Era Preset MacBook Cards, Simple/Advanced Settings & Setup Wizard |
 | **`1.1.0`** | **12** | **Release** | Uninstaller, Blurred Backdrops, Dock Quick-Launch Menu, Third-Party Importer & Gesture Engine Overhaul |
 | **`1.0.0`** | **11** | **Release** | Stable Production Release (Dot-less Dock Shortcut, Separate Settings Mode & Apps Menu Fix) |
@@ -23,6 +24,19 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.2.1] — Build 14
+
+Targeted polish release from live macOS 27.2.1 inspection fixing gesture conflict detection on macOS 26/27, Tahoe clear-glass legibility, Battery Saver scrim opacity, First-Time Setup sizing, and Settings titlebar width.
+
+### Fixed
+- **macOS 26/27 Apps Gesture Conflict Sync (`GestureEngine`):** Added `com.apple.Spotlight` (`trackpadAppBrowseEnabled`) reading and distributed Trackpad/Menu gesture notification listeners so disabling the built-in **Apps** pinch gesture updates conflict status immediately even while Show Desktop keeps `TrackpadFourFingerPinchGesture` enabled.
+- **macOS 26 (Tahoe) Clear Glass Legibility (`LiquidGlassModifiers`):** Switched full-window `NSGlassEffectView` to single-pass `.regular` with a cooler, airier translucent scrim and crisper rim so dense background text blurs cleanly without stacking two live blur passes.
+- **Battery Saver Legibility & Edge-Fade Skip (`LiquidGlassModifiers`):** Increased simplified flat scrim opacity to `0.96` (`0.97` light) and skipped `.scrollEdgeEffectStyle(.soft)` / gradient masks while Battery Saver is active.
+- **First-Time Setup Wizard Sizing & Badges (`OnboardingWindowController`, `OnboardingOverlayView`):** Expanded initial window height (`680 × 644`) so Step 3's *Toggle GlassPad* row sits unclipped, aligned Steps 1–2 cards full width, and displayed neutral info icons for unknown shortcut states in Step 4.
+- **Settings Window Initial Width (`SettingsWindowController`):** Applied explicit `820 × 660` content size (`780 × 580` minimum) so toolbar titles (`Gestures & Shortcuts`, `Battery & Performance`, `Backup & Diagnostics`) never truncate.
 
 ---
 

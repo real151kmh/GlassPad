@@ -93,9 +93,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         created.title = "GlassPad Settings"
         created.titlebarAppearsTransparent = false
         created.toolbarStyle = .unified
-        created.minSize = NSSize(width: 740, height: 540)
+        created.minSize = NSSize(width: 780, height: 580)
         created.isReleasedWhenClosed = false
         created.contentViewController = hostingController
+        created.setContentSize(NSSize(width: 820, height: 660))
         created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         created.delegate = self
 

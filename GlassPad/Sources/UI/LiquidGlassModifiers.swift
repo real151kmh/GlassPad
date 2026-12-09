@@ -308,22 +308,8 @@ extension View {
         )
     }
 
-    @ViewBuilder
     func glassScrollEdgeFade(topHeight: CGFloat = 12, bottomHeight: CGFloat = 24) -> some View {
-        if #available(macOS 26.0, *) {
-            // Native Metal scroll-edge softening avoids full-viewport offscreen gradient masks on every scroll frame.
-            self.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-        } else {
-            self.mask(
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: topHeight)
-                    Rectangle().fill(Color.black)
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: bottomHeight)
-                }
-            )
-        }
+        modifier(GlassScrollEdgeFadeModifier(topHeight: topHeight, bottomHeight: bottomHeight))
     }
 
     func horizontalEdgeFade(edgeWidth: CGFloat = 18) -> some View {
@@ -340,6 +326,32 @@ extension View {
             )
         } else {
             self
+        }
+    }
+}
+
+private struct GlassScrollEdgeFadeModifier: ViewModifier {
+    let topHeight: CGFloat
+    let bottomHeight: CGFloat
+    @State private var powerState = PowerStateMonitor.shared
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if powerState.effectiveProfile.simplifyGlassBackdrop {
+            content
+        } else if #available(macOS 26.0, *) {
+            // Native Metal scroll-edge softening avoids full-viewport offscreen gradient masks on every scroll frame.
+            content.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+        } else {
+            content.mask(
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: topHeight)
+                    Rectangle().fill(Color.black)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: bottomHeight)
+                }
+            )
         }
     }
 }
@@ -761,7 +773,7 @@ final class WindowGlassContainerView: NSView {
             if reduceTransparency {
                 dimOverlayView.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.97).cgColor
             } else if simplifyBackdrop {
-                let flatAlpha: CGFloat = isFullscreen ? 0.92 : (isDark ? 0.90 : 0.92)
+                let flatAlpha: CGFloat = isFullscreen ? 0.96 : (isDark ? 0.96 : 0.97)
                 dimOverlayView.layer?.backgroundColor = (isDark
                     ? NSColor(white: 0.08, alpha: flatAlpha)
                     : NSColor(white: 0.95, alpha: flatAlpha)
@@ -776,22 +788,26 @@ final class WindowGlassContainerView: NSView {
                         ? NSColor(white: 0.04, alpha: CGFloat(min(0.88, darkFactor + solidityOffset * 0.4)))
                         : NSColor(white: 0.96, alpha: CGFloat(min(0.82, darkFactor + solidityOffset * 0.4)))
                 } else {
-                    let baseDark: Double
-                    let baseLight: Double
                     switch currentEra {
                     case .tahoe26:
-                        baseDark = 0.28
-                        baseLight = 0.18
+                        let baseDark = currentStyle == .clear ? 0.16 : 0.24
+                        let baseLight = currentStyle == .clear ? 0.10 : 0.16
+                        dimColor = isDark
+                            ? NSColor(red: 0.10, green: 0.13, blue: 0.18, alpha: CGFloat(min(0.84, baseDark + solidityOffset + blurCompensation)))
+                            : NSColor(white: 0.99, alpha: CGFloat(min(0.80, baseLight + solidityOffset + blurCompensation)))
                     case .refined27:
-                        baseDark = 0.44
-                        baseLight = 0.28
+                        let baseDark = currentStyle == .clear ? 0.30 : 0.44
+                        let baseLight = currentStyle == .clear ? 0.18 : 0.28
+                        dimColor = isDark
+                            ? NSColor(white: 0.05, alpha: CGFloat(min(0.88, baseDark + solidityOffset + blurCompensation)))
+                            : NSColor(white: 0.97, alpha: CGFloat(min(0.84, baseLight + solidityOffset + blurCompensation)))
                     case .classicFrosted:
-                        baseDark = 0.34
-                        baseLight = 0.22
+                        let baseDark = 0.34
+                        let baseLight = 0.22
+                        dimColor = isDark
+                            ? NSColor(white: 0.05, alpha: CGFloat(min(0.88, baseDark + solidityOffset + blurCompensation)))
+                            : NSColor(white: 0.97, alpha: CGFloat(min(0.84, baseLight + solidityOffset + blurCompensation)))
                     }
-                    dimColor = isDark
-                        ? NSColor(white: 0.05, alpha: CGFloat(min(0.88, baseDark + solidityOffset + blurCompensation)))
-                        : NSColor(white: 0.97, alpha: CGFloat(min(0.84, baseLight + solidityOffset + blurCompensation)))
                 }
                 dimOverlayView.layer?.backgroundColor = dimColor.cgColor
             }
@@ -801,7 +817,8 @@ final class WindowGlassContainerView: NSView {
             glassBackingView.wantsLayer = true
             if #available(macOS 26.0, *), let glassView = glassBackingView as? NSGlassEffectView {
                 glassView.cornerRadius = corner
-                glassView.style = (currentEra == .tahoe26 && currentStyle == .clear) ? .clear : .regular
+                // Always use single-pass .regular for the full-window backdrop; .clear performs near-zero blur and leaks sharp behind-window text without a costly secondary NSVisualEffectView.
+                glassView.style = .regular
                 glassView.tintColor = tintAlpha > 0.01 ? resolvedTint : nil
                 if #available(macOS 27.0, *) {
                     glassView.effectIsInteractive = false
@@ -823,8 +840,11 @@ final class WindowGlassContainerView: NSView {
                 let strokeColor = isDark ? NSColor.white : NSColor.black
                 let rimStrength = min(max(currentSpecularGlow, 0.0), 1.0)
                 let baseBorderWidth: CGFloat = currentEra == .classicFrosted ? 0.75 : 0.5
+                let rimAlpha = currentEra == .tahoe26
+                    ? min(0.42, 0.08 + rimStrength * 0.28)
+                    : (0.04 + rimStrength * 0.24)
                 glassBackingView.layer?.borderWidth = baseBorderWidth
-                glassBackingView.layer?.borderColor = strokeColor.withAlphaComponent(CGFloat(0.04 + rimStrength * 0.24)).cgColor
+                glassBackingView.layer?.borderColor = strokeColor.withAlphaComponent(CGFloat(rimAlpha)).cgColor
             } else {
                 glassBackingView.layer?.borderWidth = 0
             }
