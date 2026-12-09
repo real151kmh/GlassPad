@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.2`** | **18** | **Release** | Background Trackpad Gesture `CGEventTap` Auto-Recovery & Disabled Zombie-Tap Fix |
 | **`1.3.1`** | **17** | **Release** | `NSGlassEffectView` Rounded Corner Rim Fix, Dynamic DMG Version Backdrop & Spotlight Hygiene |
 | **`1.3.0`** | **16** | **Release** | Low-GPU Rendering Overhaul, Flicker-Free 60 fps Battery Saver, Dynamic Bidirectional Pinch, Classic Z-Order Fix, Split 3/4/5 Close Toggles & F4 Removal |
 | **`1.2.2`** | **15** | **Release** | Persistent Gesture Override Reliability, Outside-Click Dismiss, Switchable Simple/Advanced Settings & Post-Install Bundle Rename |
@@ -27,6 +28,17 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.2] — Build 18
+
+Critical reliability fix ensuring global trackpad gestures (`Pinch In/Out`, `4-Finger Tap`, swipes) continue working reliably in the background even when GlassPad Settings is closed.
+
+### Fixed
+- **Zombie `CGEventTap` Rejection (`GestureEngine`):** Verified `CGEvent.tapIsEnabled(tap:)` immediately after installing any `CGEventTap` (including `.listenOnly` probes) and discarded/invalidated disabled ports instead of keeping dead taps with misleading active status.
+- **Background Auto-Recovery & Wake/Unlock Sync (`GestureEngine`):** Updated `ensureMonitoringAlive()`, `refreshPermissions()`, and `.tapDisabledByTimeout` / `.tapDisabledByUserInput` handling to re-check `AXIsProcessTrusted()` / `CGPreflightListenEventAccess()`, rebuild dead taps automatically while running in the background, upgrade `.listenOnly` → `.activeOverride` cleanly once trusted, and re-verify tap health on macOS wake, display wake, and session unlock.
+- **Permission Guidance (`GesturesSettingsTab`):** Added explicit post-update `(−)` / `(+)` re-add instructions on the Input Monitoring permission row matching Device Control & Data Access.
 
 ---
 

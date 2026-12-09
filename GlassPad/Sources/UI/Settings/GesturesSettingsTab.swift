@@ -330,6 +330,9 @@ struct GesturePermissionsCard: View {
                             Text("Lets GlassPad read multi-touch trackpad input globally.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            Text("Already toggled on after an update? Select \(Bundle.main.bundleURL.lastPathComponent) in System Settings, click (−) to remove the old entry, then (+) to re-add it.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("Allow…") {

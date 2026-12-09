@@ -6,7 +6,7 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_FILE="${PROJECT_ROOT}/GlassPad.xcodeproj"
 SCHEME="GlassPad"
 
-APP_VERSION="1.3.1"
+APP_VERSION="1.3.2"
 BUILD_ROOT="${PROJECT_ROOT}/build"
 ARCHIVE_PATH="${BUILD_ROOT}/GlassPad.xcarchive"
 DIST_DIR="${PROJECT_ROOT}/dist"

@@ -333,7 +333,7 @@ func renderDMGBitmapRep(scale: CGFloat) throws -> NSBitmapImageRep {
         .foregroundColor: NSColor(calibratedRed: 0.34, green: 0.37, blue: 0.43, alpha: 1.0),
         .paragraphStyle: titleStyle
     ]
-    let appVersion = ProcessInfo.processInfo.environment["GLASSPAD_VERSION"] ?? "1.3.1"
+    let appVersion = ProcessInfo.processInfo.environment["GLASSPAD_VERSION"] ?? "1.3.2"
     NSString(string: "Version \(appVersion)  •  Drag GlassPad into Applications to install  •  Made by 151kmh")
         .draw(in: NSRect(x: 0, y: 316, width: ptWidth, height: 20), withAttributes: subtitleAttrs)
 

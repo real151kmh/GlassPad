@@ -738,4 +738,84 @@ final class GestureEngineTests: XCTestCase {
         let preservedOff = try JSONDecoder().decode(GestureConfiguration.self, from: explicitOffJSON)
         XCTAssertFalse(preservedOff.enabledGestures.contains(.pinchOut5Dismiss))
     }
+
+    func testDisabledZombieTapIsRejectedAndBackgroundRecoveryTriggersRebuild() {
+        XCTAssertEqual(
+            GestureEngine.resolveInstalledTapMode(attemptedMode: .listenOnly, tapIsEnabled: false),
+            .inactive
+        )
+        XCTAssertEqual(
+            GestureEngine.resolveInstalledTapMode(attemptedMode: .activeOverride, tapIsEnabled: false),
+            .inactive
+        )
+        XCTAssertEqual(
+            GestureEngine.resolveInstalledTapMode(attemptedMode: .listenOnly, tapIsEnabled: true),
+            .listenOnly
+        )
+        XCTAssertEqual(
+            GestureEngine.resolveInstalledTapMode(attemptedMode: .activeOverride, tapIsEnabled: true),
+            .activeOverride
+        )
+
+        XCTAssertTrue(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: false,
+                isValid: false,
+                isEnabledAfterEnableAttempt: false,
+                currentMode: .inactive,
+                overrideRequested: true,
+                accessibilityGranted: false
+            )
+        )
+        XCTAssertTrue(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: true,
+                isValid: false,
+                isEnabledAfterEnableAttempt: false,
+                currentMode: .listenOnly,
+                overrideRequested: false,
+                accessibilityGranted: false
+            )
+        )
+        XCTAssertTrue(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: true,
+                isValid: true,
+                isEnabledAfterEnableAttempt: false,
+                currentMode: .listenOnly,
+                overrideRequested: false,
+                accessibilityGranted: false
+            )
+        )
+        XCTAssertTrue(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: true,
+                isValid: true,
+                isEnabledAfterEnableAttempt: true,
+                currentMode: .listenOnly,
+                overrideRequested: true,
+                accessibilityGranted: true
+            )
+        )
+        XCTAssertFalse(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: true,
+                isValid: true,
+                isEnabledAfterEnableAttempt: true,
+                currentMode: .activeOverride,
+                overrideRequested: true,
+                accessibilityGranted: true
+            )
+        )
+        XCTAssertFalse(
+            GestureEngine.shouldRebuildTapOnEnsureAlive(
+                hasPort: true,
+                isValid: true,
+                isEnabledAfterEnableAttempt: true,
+                currentMode: .listenOnly,
+                overrideRequested: false,
+                accessibilityGranted: false
+            )
+        )
+    }
 }

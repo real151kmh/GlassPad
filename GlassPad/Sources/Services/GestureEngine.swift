@@ -161,13 +161,16 @@ final class GestureEngine {
         var runLoopSource: CFRunLoopSource?
         private let stateLock: OSAllocatedUnfairLock<SyncTapState>
         let onAnalysisOutput: @MainActor @Sendable (GestureAnalysisOutput, Int) -> Void
+        let onTapNeedsRecovery: @MainActor @Sendable () -> Void
 
         init(
             initialState: SyncTapState,
-            onAnalysisOutput: @escaping @MainActor @Sendable (GestureAnalysisOutput, Int) -> Void
+            onAnalysisOutput: @escaping @MainActor @Sendable (GestureAnalysisOutput, Int) -> Void,
+            onTapNeedsRecovery: @escaping @MainActor @Sendable () -> Void
         ) {
             self.stateLock = OSAllocatedUnfairLock(initialState: initialState)
             self.onAnalysisOutput = onAnalysisOutput
+            self.onTapNeedsRecovery = onTapNeedsRecovery
         }
 
         func setLauncherOpen(_ isOpen: Bool) {
@@ -371,8 +374,36 @@ final class GestureEngine {
                 self?.refreshPermissions(restartTapIfNeeded: true)
             }
         }
-        let frontmostAppToken = NSWorkspace.shared.notificationCenter.addObserver(
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        let frontmostAppToken = workspaceCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.ensureMonitoringAlive()
+            }
+        }
+        let wakeToken = workspaceCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.ensureMonitoringAlive()
+            }
+        }
+        let screensWakeToken = workspaceCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.ensureMonitoringAlive()
+            }
+        }
+        let sessionActiveToken = workspaceCenter.addObserver(
+            forName: NSWorkspace.sessionDidBecomeActiveNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -407,12 +438,33 @@ final class GestureEngine {
             }
         }
         activeAppObserver.workspaceTokens = [activeToken, keyWindowToken]
-        activeAppObserver.nsWorkspaceTokens = [frontmostAppToken]
+        activeAppObserver.nsWorkspaceTokens = [frontmostAppToken, wakeToken, screensWakeToken, sessionActiveToken]
         activeAppObserver.distributedTokens = [axDistributedToken] + gestureTokens
     }
 
     nonisolated deinit {
         teardownMonitorsSync()
+    }
+
+    nonisolated static func resolveInstalledTapMode(attemptedMode: TapAccessMode, tapIsEnabled: Bool) -> TapAccessMode {
+        tapIsEnabled ? attemptedMode : .inactive
+    }
+
+    nonisolated static func shouldRebuildTapOnEnsureAlive(
+        hasPort: Bool,
+        isValid: Bool,
+        isEnabledAfterEnableAttempt: Bool,
+        currentMode: TapAccessMode,
+        overrideRequested: Bool,
+        accessibilityGranted: Bool
+    ) -> Bool {
+        guard hasPort, isValid, isEnabledAfterEnableAttempt, currentMode != .inactive else {
+            return true
+        }
+        if overrideRequested && accessibilityGranted && currentMode != .activeOverride {
+            return true
+        }
+        return false
     }
 
     static func accessibilityPermissionTitle(
@@ -473,16 +525,22 @@ final class GestureEngine {
             inputMonitoringGranted = nextInputMonitoring
         }
 
-        // Verify any existing Mach port is still alive and enabled.
-        let hasInvalidMachPort = monitorsLock.withLock { state -> Bool in
-            guard let port = state.tapBox?.machPort else { return false }
-            return !CFMachPortIsValid(port)
+        // Verify any existing Mach port is still alive and actually enabled.
+        let tapHealth = monitorsLock.withLock { state -> (hasPort: Bool, isHealthy: Bool) in
+            guard let port = state.tapBox?.machPort else { return (false, false) }
+            guard CFMachPortIsValid(port) else { return (true, false) }
+            if !CGEvent.tapIsEnabled(tap: port) {
+                CGEvent.tapEnable(tap: port, enable: true)
+            }
+            return (true, CGEvent.tapIsEnabled(tap: port))
         }
-        if hasInvalidMachPort {
+        if tapHealth.hasPort && !tapHealth.isHealthy {
             teardownTapAndKeyMonitorsSync()
             if tapAccessMode != .inactive {
                 tapAccessMode = .inactive
             }
+        } else if !tapHealth.hasPort && tapAccessMode != .inactive {
+            tapAccessMode = .inactive
         }
 
         let nextConflicts = Self.resolveSystemConflicts(
@@ -718,28 +776,42 @@ final class GestureEngine {
         setBackgroundActivityActive(needsMonitoring)
         guard needsMonitoring else { return }
 
-        let stateCheck = monitorsLock.withLock { state -> (hasBox: Bool, isValid: Bool, isEnabled: Bool) in
+        let nextAccessibility = AXIsProcessTrusted()
+        let nextInputMonitoring = CGPreflightListenEventAccess()
+        if nextAccessibility != accessibilityGranted {
+            accessibilityGranted = nextAccessibility
+        }
+        if nextInputMonitoring != inputMonitoringGranted {
+            inputMonitoringGranted = nextInputMonitoring
+        }
+
+        let stateCheck = monitorsLock.withLock { state -> (hasPort: Bool, isValid: Bool, isEnabledAfterAttempt: Bool) in
             guard let port = state.tapBox?.machPort else {
                 return (false, false, false)
             }
-            let valid = CFMachPortIsValid(port)
-            let enabled = valid ? CGEvent.tapIsEnabled(tap: port) : false
-            return (true, valid, enabled)
+            guard CFMachPortIsValid(port) else {
+                return (true, false, false)
+            }
+            if !CGEvent.tapIsEnabled(tap: port) {
+                CGEvent.tapEnable(tap: port, enable: true)
+            }
+            return (true, true, CGEvent.tapIsEnabled(tap: port))
         }
 
-        if !stateCheck.hasBox || !stateCheck.isValid {
+        if Self.shouldRebuildTapOnEnsureAlive(
+            hasPort: stateCheck.hasPort,
+            isValid: stateCheck.isValid,
+            isEnabledAfterEnableAttempt: stateCheck.isEnabledAfterAttempt,
+            currentMode: tapAccessMode,
+            overrideRequested: config.overrideSystemGestures,
+            accessibilityGranted: nextAccessibility
+        ) {
             teardownTapAndKeyMonitorsSync()
             tapAccessMode = .inactive
             startTrackpadAndKeyMonitoring(
                 enableTrackpad: config.globalTrackpadGesturesEnabled,
                 allowUnpreflightedProbe: true
             )
-        } else if !stateCheck.isEnabled {
-            monitorsLock.withLock { state in
-                if let port = state.tapBox?.machPort {
-                    CGEvent.tapEnable(tap: port, enable: true)
-                }
-            }
         }
     }
 
@@ -1043,6 +1115,9 @@ final class GestureEngine {
             initialState: syncState,
             onAnalysisOutput: { [weak self] output, fingerCount in
                 self?.dispatchAnalysisOutput(output, fingerCount: fingerCount, forceRecordDescription: false)
+            },
+            onTapNeedsRecovery: { [weak self] in
+                self?.ensureMonitoringAlive()
             }
         )
 
@@ -1051,8 +1126,21 @@ final class GestureEngine {
             let box = Unmanaged<TapBox>.fromOpaque(userInfo).takeUnretainedValue()
 
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                var recovered = false
                 if let port = box.machPort {
                     CGEvent.tapEnable(tap: port, enable: true)
+                    recovered = CGEvent.tapIsEnabled(tap: port)
+                }
+                if !recovered {
+                    if Thread.isMainThread {
+                        MainActor.assumeIsolated {
+                            box.onTapNeedsRecovery()
+                        }
+                    } else {
+                        Task { @MainActor in
+                            box.onTapNeedsRecovery()
+                        }
+                    }
                 }
                 if let cancelledDir = box.cancelActivePinchIfNeeded() {
                     let cancelOutput = GestureAnalysisOutput(
@@ -1144,15 +1232,29 @@ final class GestureEngine {
                     callback: callback,
                     userInfo: userInfo
                 ) {
-                    box.machPort = port
                     let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-                    box.runLoopSource = source
                     if let source {
                         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
                     }
                     CGEvent.tapEnable(tap: port, enable: true)
+
+                    // macOS can return a non-nil .listenOnly port whose enabled state is permanently false when permissions are absent.
+                    let resolvedMode = Self.resolveInstalledTapMode(
+                        attemptedMode: mode,
+                        tapIsEnabled: CGEvent.tapIsEnabled(tap: port)
+                    )
+                    if resolvedMode == .inactive {
+                        if let source {
+                            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+                        }
+                        CFMachPortInvalidate(port)
+                        continue
+                    }
+
+                    box.machPort = port
+                    box.runLoopSource = source
                     monitorsLock.withLock { $0.tapBox = box }
-                    installedMode = mode
+                    installedMode = resolvedMode
                     break
                 }
             }

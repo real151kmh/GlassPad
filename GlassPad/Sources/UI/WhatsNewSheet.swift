@@ -28,12 +28,25 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.1 Highlights"
+        case highlights = "1.3.2 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.2",
+            build: 18,
+            title: "Background Trackpad Gesture Recovery & Zombie Tap Fix",
+            channel: .stable,
+            summary: "Fixes global trackpad gestures failing in the background when GlassPad Settings is closed by rejecting disabled listen-only CGEventTap zombie ports and auto-rebuilding or upgrading event taps on app activation, wake, and unlock.",
+            changes: [
+                "Rejected disabled `CGEventTap` `.listenOnly` zombie ports in `GestureEngine.startTrackpadAndKeyMonitoring()` (`CGEvent.tapIsEnabled` check + immediate Mach port/run-loop cleanup) so `effectiveInputAccessGranted` never reports false positives and Settings shows accurate permission state.",
+                "Upgraded `ensureMonitoringAlive()` and `refreshPermissions()` to refresh `AXIsProcessTrusted()` / `CGPreflightListenEventAccess()`, detect disabled taps, tear down and rebuild dead ports automatically in the background, and promote `.listenOnly` taps to `.activeOverride` when permissions are granted.",
+                "Added self-healing `onTapNeedsRecovery` callback recovery for `.tapDisabledByTimeout` / `.tapDisabledByUserInput` events plus `NSWorkspace` wake, screen-wake, and session-unlock observers.",
+                "Added clear Input Monitoring post-update re-add guidance in `GesturePermissionsCard` alongside Device Control & Data Access."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.1",
             build: 17,
@@ -269,8 +282,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.1"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "17"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.2"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "18"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
