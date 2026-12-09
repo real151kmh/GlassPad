@@ -1,0 +1,155 @@
+# Changelog
+
+All notable changes to **GlassPad** (made by **151kmh**) are documented in this file.
+
+## Version Structure & Release Timeline
+
+GlassPad follows semantic versioning with monotonically increasing `CFBundleVersion` build numbers across beta previews, release candidates, and the stable `1.0.0` production release:
+
+| Version | Build | Channel | Milestone |
+| :--- | :---: | :---: | :--- |
+| **`1.0.0`** | **11** | **Release** | Stable Production Release (Dot-less Dock Shortcut, Separate Settings Mode & Apps Menu Fix) |
+| **`0.9.1-rc.2`** | **10** | **RC** | Full-Row Disclosures, Expanded Drag Chrome, Windows-Style Center Snap, Sustained 120Hz & Hover Icon Fix |
+| **`0.9.0-rc.1`** | **9** | **RC** | DMG Installer Overhaul & In-App Changelog Viewer |
+| `0.8.0-beta.8` | 8 | Beta | Live QA Tour & Visual Craft Polish |
+| `0.7.0-beta.7` | 7 | Beta | Category Auto-Height Fix, Tighter Grid & Context Menus |
+| `0.6.0-beta.6` | 6 | Beta | macOS Version Defaults & 120Hz Direct Drag |
+| `0.5.0-beta.5` | 5 | Beta | Window Layering & Center Snap Guides |
+| `0.4.0-beta.4` | 4 | Beta | 120Hz ProMotion Architecture & Settings Z-Order |
+| `0.3.0-beta.3` | 3 | Beta | Launcher Spaces, Classic Launchpad Importer & Power Workflows |
+| `0.2.0-beta.2` | 2 | Beta | Glass Eras, Deep Customizations & Trackpad Gesture Engine |
+| `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
+
+> **Repository History Note:** This repository was initialized directly from the verified `1.0.0` (Build 11) tree; prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones are documented faithfully below and inside Settings → About → **Changelog & Release Notes…** without fabricated retroactive source checkouts.
+
+---
+
+## [1.0.0] — Build 11 (Stable Production Release)
+
+First stable production release of **GlassPad** by **151kmh**.
+
+### Added
+- **Dot-Less Dock Launcher Shortcut (`GlassPadLauncher`):** Embedded a native `LSUIElement = true` helper bundle (`GlassPad.app/Contents/Library/GlassPad Launcher.app`, `com.151kmh.GlassPad.Launcher`) built as a Universal Binary (`arm64` + `x86_64`). Pinning it to the Dock behaves like Apple's Apps shortcut—opening or toggling GlassPad via `DistributedNotificationCenter` (or launching `/Applications/GlassPad.app --open-launcher`) and exiting immediately with **no running dot** and **no Quit/Close Dock menu**.
+- **Separate Settings App Mode:** Added `AppVisibilityMode.backgroundOnly`, `showSettingsInDockWhenOpen`, `directLaunchOpensSettings`, `glasspad://settings` routing, and [`DockShortcutManager`](GlassPad/Sources/Services/DockShortcutManager.swift) (`~/Applications/GlassPad Launcher.app` installer, `Save As…` via `NSSavePanel`, reveal, and removal). When enabled, Settings promotes `NSApp` to `.regular` so it appears on the Dock as its own standalone app window, then returns cleanly to `.accessory` on close.
+- **Settings UI Controls:** Added the **Dock Shortcut & Separate Settings** section and one-click **Use Separate Mode** action in Settings → General.
+
+### Fixed
+- **macOS Apps Menu Registration:** Cleared temporary staging volumes and unregistered Xcode `DerivedData`, archive, and `dist/` bundles from LaunchServices (`lsregister -u`) in [`scripts/build_dmg.sh`](scripts/build_dmg.sh) so `/Applications/GlassPad.app` registers uniquely with Spotlight and macOS's Apps menu.
+- **Debounced Shortcut Toggle & Self-Exclusion:** Excluded `com.151kmh.GlassPad.Launcher` in [`AppDiscoveryService`](GlassPad/Sources/Services/AppDiscoveryService.swift) and debounced immediate `windowDidResignKey` auto-dismissals (`0.45s`) in `LauncherWindowController.toggleFromExternalShortcut()`.
+- **Shortcut Bundle Metadata:** Added `LSApplicationCategoryType` (`public.app-category.utilities`) to [`GlassPadShortcut/Info.plist`](GlassPadShortcut/Info.plist), synced `CURRENT_PROJECT_VERSION = 11` across all targets, and fixed DMG `.DS_Store` background alias timing in `scripts/build_dmg.sh`.
+
+---
+
+## [0.9.1-rc.2] — Build 10 (Release Candidate 2)
+
+Ergonomics, Windows-style snapping, sustained 120Hz scrolling, and icon cache reliability fixes.
+
+### Fixed & Improved
+- **Full-Row Clickable Settings Dropdowns:** Added `FullRowDisclosureGroupStyle` in [`SettingsView`](GlassPad/Sources/UI/Settings/SettingsView.swift) so clicking anywhere on a Settings disclosure row (chevron, label text, or trailing empty row) expands or collapses it cleanly with hover feedback.
+- **Expanded, Consistent Floating Drag Chrome:** Replaced `performDrag` in [`WindowDragHandle`](GlassPad/Sources/UI/LiquidGlassModifiers.swift) with deterministic `NSWindow.trackEvents` dragging across an unobstructed `68pt` top chrome band and `24pt` vertical side gutters while preserving `7pt` perimeter resize borders.
+- **Windows-Style Center Snap:** Added `FloatingWindowSnapper.evaluateSnapZone` with `64pt` arm / `88pt` disarm hysteresis plus a top-center edge trigger (`20pt`–`36pt` inset along the center span), paired with [`CenterSnapGuideOverlay`](GlassPad/Sources/Windowing/WindowLevelCoordinator.swift) rendering a frosted accent-bordered `"Snap to Center"` target preview directly underneath `LauncherPanel` and 120Hz translation via `setFrameOrigin`.
+- **Sustained 120Hz ProMotion Engine:** Added `ProMotionRefreshBooster` (`120Hz` `CADisplayLink` burst during active scrolling/dragging), `LiveScrollGate` hover-enter suppression during scroll, decoupled SwiftUI `hostedView` above `NSGlassEffectView`, grid-level `GridFileDropDelegate` replacing per-tile `.onDrop`, zero-crypto `IconCacheService.memoryCacheKey`, and removed per-frame `.glassScrollEdgeFade` blur passes.
+- **Hover Icon Placeholder Fix:** Replaced `NSCache` in [`IconCacheService`](GlassPad/Sources/Services/IconCacheService.swift) with an `OSAllocatedUnfairLock`-guarded bounded dictionary (`450`-entry limit) and self-healing `AsyncAppIconView` / `AsyncPinnedIconView` state retention so icons never revert to monochrome placeholders on hover or after idle trims.
+
+---
+
+## [0.9.0-rc.1] — Build 9 (Release Candidate 1)
+
+DMG installer overhaul, documentation, and bundle hygiene release candidate.
+
+### Highlights
+- **DMG Installer Overhaul:** Rebuilt the drag-to-install `.dmg` with a high-contrast light frosted silver backdrop (`660 × 400` 72-DPI PNG matching Finder icon-view point geometry) so Finder's native black labels remain razor-sharp in both Dark and Light mode, centered `GlassPad.app` and `Applications` inside frosted landing plates, and moved hidden dotfiles off-canvas with Finder hidden flags.
+- **In-App Changelog Viewer:** Added the segmented **Changelog & Release Notes** sheet inside Settings → About covering the full release history.
+- **Production Packaging Hygiene:** Stripped stray `.DS_Store` metadata from app resources and validated Universal Binary (`arm64` + `x86_64`) builds with Hardened Runtime and empty entitlements.
+
+---
+
+## [0.8.0-beta.8] — Build 8 (Live QA & Visual Craft Polish)
+
+End-to-end live verification tour and craft refinement across every screen, mode, and control.
+
+### Fixed
+- Eliminated behind-window blur ghosting during open/close animations by driving `panel.alphaValue` with a `120Hz` `CADisplayLink` window-alpha animator paired with GPU `CABasicAnimation` scale transforms.
+- Wired `Translucency`, `Blur Intensity`, and `Rim Highlight` sliders cleanly into `WindowGlassContainerView` while keeping behind-window `NSVisualEffectView` opaque so background window text never leaks through.
+- Calibrated Light Mode glass scrims so macOS 26, macOS 27, and Classic styles remain distinct and legible in Light Appearance.
+- Filtered duplicate macOS system assistant bundle (`com.apple.campo` / `Siri AI.app`) so `Siri` appears once cleanly.
+- Updated `IconCacheService` off-thread extraction to set `NSAppearance.currentDrawing()` for Dark vs. Light icon variants.
+- Adjusted `FolderOverlayView` pagination (`12` per page) and height (`575pt` max) so Row 3 app labels never clip, and collapsed the folder header buttons into a single `•••` menu + `×` close button.
+- Presented `QuickActionsPopover` as a centered modal sheet (`Space`) rather than an edge-anchored popover.
+- Improved first-run Onboarding contrast scrim (`0.52`), aligned Step 2 switches edge-to-edge, and suppressed background search focus behind Onboarding.
+- Fixed grouped Settings `TextField` prompts in Categories and Spaces, rounded Appearance font-size readouts, and updated `⌘0` Live Zoom reset to match the active macOS preset default.
+
+### Removed & Added
+- Hid disabled trackpad gesture sub-toggles when global trackpad gestures are turned off.
+- Removed repetitive borders/capsules from Compact List View rows and added full right-click app context menus in List View (`⌘L`).
+- Restricted short-name hover tooltips to long truncated titles (`> 18` chars) and unmounted external drives.
+
+---
+
+## [0.7.0-beta.7] — Build 7 (Category Sizing, Snap-to-Center & Context Menus)
+
+### Fixed & Improved
+- Restricted dynamic floating auto-height to active search queries only so switching or swiping categories never shrinks or locks floating window height; restored the saved base height cleanly on search clear.
+- Enlarged default macOS 27 / 26 icon presets (`76pt` / `74pt` in 6-column × 4-row layouts) and tightened tile spacing.
+- Eliminated mid-drag magnetic snap fighting with alignment guides + single haptic detent during drag and `120Hz` ease-out glide on release via `DisplayLinkWindowFrameAnimator`.
+- Replaced AppKit `NSWindow.animator()` open/close/mode fades with Core Animation transforms tuned for `80–120Hz` ProMotion frame rate ranges.
+- Grouped toolbar actions into clean submenus and added a Finder-style blank-space right-click context menu (`LauncherCanvasContextMenu`) across Grid, Paged, List, and Empty states.
+
+---
+
+## [0.6.0-beta.6] — Build 6 (macOS Version Defaults & Direct Drag)
+
+### Changed
+- Added `MacOSLauncherPreset` defaults keyed automatically to the host macOS version with neutral obsidian dark glass (zero default blue tint).
+- Rewrote root grid drag-and-drop to use `120Hz` direct-manipulation `DragGesture`, `GridSlotMath`, isolated `DragCursorState`, `FloatingDraggedTileOverlay`, and `180ms` swap hysteresis.
+- Added intuitive initial app arrangement placing everyday apps first and grouping system utilities cleanly into a `Utilities` folder.
+- Reorganized Settings into 7 native grouped tabs (`General`, `Appearance`, `Layout`, `Shortcuts`, `Apps`, `Advanced`, `About`).
+
+---
+
+## [0.5.0-beta.5] — Build 5 (Window Layering & Center Snapping)
+
+### Fixed & Added
+- Harmonized window levels via `WindowLevelPolicy` and `AuxiliaryPanelLevelCoordinator` so Settings, `NSColorPanel`, and Open/Save panels layer cleanly without fighting or falsely auto-dismissing the launcher.
+- Added center snap guides, floating window double-click centering, `⌥⌘C` center shortcut, and persistent floating bounds per display.
+
+---
+
+## [0.4.0-beta.4] — Build 4 (120Hz Architecture & Scroll Overhaul)
+
+### Fixed & Improved
+- Solved behind-window blur transparency on macOS 26 so text from underlying windows is smoothly diffused across all glass styles.
+- Eliminated full-grid SwiftUI invalidation storms by making tiles pure `Equatable` value views with tile-local hover state and zero per-tile shadow/blur passes.
+- Replaced SwiftUI's `Settings` scene with a dedicated AppKit `SettingsWindowController` that reliably stays above `LauncherPanel`.
+- Restored unobstructed native vertical scrolling by default and added strict single-page `ScrollPageGate` momentum isolation in Paged mode (removing floating `<`/`>` arrows and overlapping footers).
+
+---
+
+## [0.3.0-beta.3] — Build 3 (Spaces, Launchpad Importer & Power Features)
+
+### Added
+- **Launcher Spaces:** Multiple isolated workspaces (`⌘⌥1`–`⌘⌥9`, `⌃←`/`⌃→`) with Menu Bar switching and display-based auto-switch rules.
+- **Classic Launchpad Importer:** Read-only SQLite parser with dry-run preview and automatic backup before importing legacy macOS Dock/Launchpad layouts.
+- **Expanded Item Support:** Hardware F4 / Launchpad key capture, Safari/Chrome/Edge/Brave web app discovery, Wine/CrossOver/Steam wrappers, pinned folders/files/Shortcuts, and drop-to-open files onto app icons.
+- **Folders, Views & Automation:** Smart Dynamic Folders, 2-level nested subfolders, large-folder pagination, Quick Actions (`Space`), Compact List View (`⌘L`), Undo/Redo stack (`⌘Z`/`⇧⌘Z`), 24-hour update-proof app slot tombstones, live grid zoom (`⌘+`/`⌘-`/`⌘0`), idle icon cache trimming, `AppIntents`, and validated `glasspad://` deep links.
+
+---
+
+## [0.2.0-beta.2] — Build 2 (Deep Customization & Trackpad Gesture Engine)
+
+### Added
+- Selectable Glass Eras (`macOS 27`, `macOS 26`, `Classic`), icon harmonization modes, Uniform Squircle toggle, font family picker, accent swatches, and portable Theme Profiles.
+- `⌘1`–`⌘9` Quick-Launch keycaps, optional Favorites mini-dock shelf, Edit / Multi-Select batch operations, non-destructive custom app names/aliases/icons, App Info inspector (`⌘I`), and helper clutter cleanup suggestions.
+- Opt-in global Trackpad Gesture Engine (`4`/`5`-finger pinch, taps, swipes) and Hot Corners with sensitivity control and an interactive live gesture tester.
+
+---
+
+## [0.1.0-beta.1] — Build 1 (Initial Native Swift 6 Beta)
+
+### Added
+- Initial 100% native macOS Launchpad replacement built in Swift 6 (`strict concurrency`), SwiftUI, AppKit, Carbon HotKeys, `SMAppService`, and `FSEvents`.
+- Multi-directory app bundle discovery (`/Applications`, `/System/Applications`, `/System/Cryptexes/App/System/Applications`, `~/Applications`), live background monitoring, off-thread icon decoding, Floating Panel & Fullscreen Overlay modes, manual folders, automatic `LSApplicationCategoryType` categorization, typo-tolerant fuzzy search, full keyboard navigation, Menu Bar companion, hidden app manager, and atomic JSON state backup/restore.
+
+---
+
+© 2026 151kmh. All rights reserved.
