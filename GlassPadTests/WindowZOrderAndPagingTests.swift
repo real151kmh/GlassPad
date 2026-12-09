@@ -1,0 +1,529 @@
+import AppKit
+import XCTest
+@testable import GlassPad
+
+@MainActor
+final class WindowZOrderAndPagingTests: XCTestCase {
+    func testSettingsWindowLevelAlwaysExceedsVisibleLauncherPanelLevel() {
+        // Hidden launcher -> Settings runs at standard .normal level
+        XCTAssertEqual(
+            SettingsWindowController.resolvedWindowLevel(launcherLevel: .floating, launcherVisible: false, launcherIsFullscreen: false),
+            .normal
+        )
+        XCTAssertEqual(
+            SettingsWindowController.resolvedWindowLevel(launcherLevel: nil, launcherVisible: true, launcherIsFullscreen: false),
+            .normal
+        )
+
+        // Floating preview while Settings open -> both share .normal so NSColorPanel (.floating) stays above both
+        XCTAssertEqual(
+            WindowLevelPolicy.resolvedLauncherLevel(mode: .floating, settingsOpen: true),
+            .normal
+        )
+        XCTAssertEqual(
+            SettingsWindowController.resolvedWindowLevel(launcherLevel: .normal, launcherVisible: true, launcherIsFullscreen: false),
+            .normal
+        )
+
+        // Fullscreen preview while Settings open -> launcher is .floating, Settings is .floating + 1
+        let fullscreenPreviewLauncher = WindowLevelPolicy.resolvedLauncherLevel(mode: .fullscreen, settingsOpen: true)
+        XCTAssertEqual(fullscreenPreviewLauncher, .floating)
+        let fullscreenSettingsLevel = SettingsWindowController.resolvedWindowLevel(
+            launcherLevel: fullscreenPreviewLauncher,
+            launcherVisible: true,
+            launcherIsFullscreen: true
+        )
+        XCTAssertEqual(fullscreenSettingsLevel.rawValue, NSWindow.Level.floating.rawValue + 1)
+        XCTAssertGreaterThan(fullscreenSettingsLevel.rawValue, fullscreenPreviewLauncher.rawValue)
+
+        // Normal fullscreen launcher (Settings closed) -> mainMenuWindow + 1
+        let fullscreenLauncherLevel = WindowLevelPolicy.resolvedLauncherLevel(mode: .fullscreen, settingsOpen: false)
+        XCTAssertEqual(fullscreenLauncherLevel.rawValue, Int(CGWindowLevelForKey(.mainMenuWindow)) + 1)
+        XCTAssertEqual(
+            WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .floating, highestAppWindowLevel: fullscreenSettingsLevel).rawValue,
+            fullscreenSettingsLevel.rawValue + 2
+        )
+        XCTAssertEqual(
+            WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .floating, highestAppWindowLevel: fullscreenLauncherLevel).rawValue,
+            fullscreenLauncherLevel.rawValue + 2
+        )
+        XCTAssertEqual(
+            WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .modalPanel, highestAppWindowLevel: .normal),
+            .modalPanel
+        )
+    }
+
+    func testFloatingWindowSnapperBehavior() {
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let windowSize = NSSize(width: 800, height: 600)
+        let exactCenter = FloatingWindowSnapper.centeredOrigin(for: windowSize, in: visible)
+        XCTAssertEqual(exactCenter, NSPoint(x: 320, y: 150))
+
+        // Dead-center magnetic pull within 34pt
+        let nearCenter = FloatingWindowSnapper.evaluate(
+            frame: NSRect(x: exactCenter.x + 20, y: exactCenter.y + 20, width: 800, height: 600),
+            visibleFrame: visible,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertTrue(nearCenter.snappedBoth)
+        XCTAssertEqual(nearCenter.origin, exactCenter)
+
+        // Horizontal-only axis snap (within 24pt on X, outside on Y)
+        let horizontalOnly = FloatingWindowSnapper.evaluate(
+            frame: NSRect(x: exactCenter.x + 18, y: exactCenter.y + 60, width: 800, height: 600),
+            visibleFrame: visible,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertTrue(horizontalOnly.snappedX)
+        XCTAssertFalse(horizontalOnly.snappedY)
+        XCTAssertEqual(horizontalOnly.origin, NSPoint(x: exactCenter.x, y: exactCenter.y + 60))
+
+        // Vertical-only axis snap (within 24pt on Y, outside on X)
+        let verticalOnly = FloatingWindowSnapper.evaluate(
+            frame: NSRect(x: exactCenter.x - 80, y: exactCenter.y - 18, width: 800, height: 600),
+            visibleFrame: visible,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(verticalOnly.snappedX)
+        XCTAssertTrue(verticalOnly.snappedY)
+        XCTAssertEqual(verticalOnly.origin, NSPoint(x: exactCenter.x - 80, y: exactCenter.y))
+
+        // Outside thresholds -> unchanged
+        let farFrame = NSRect(x: exactCenter.x + 40, y: exactCenter.y + 40, width: 800, height: 600)
+        let unsnapped = FloatingWindowSnapper.evaluate(
+            frame: farFrame,
+            visibleFrame: visible,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(unsnapped.snappedAny)
+        XCTAssertEqual(unsnapped.origin, farFrame.origin)
+
+        // Option bypass & disabled toggle
+        let bypassed = FloatingWindowSnapper.evaluate(
+            frame: NSRect(x: exactCenter.x + 4, y: exactCenter.y + 4, width: 800, height: 600),
+            visibleFrame: visible,
+            enabled: true,
+            bypassModifierHeld: true
+        )
+        XCTAssertFalse(bypassed.snappedAny)
+
+        let disabled = FloatingWindowSnapper.evaluate(
+            frame: NSRect(x: exactCenter.x + 4, y: exactCenter.y + 4, width: 800, height: 600),
+            visibleFrame: visible,
+            enabled: false,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(disabled.snappedAny)
+    }
+
+    func testSaveFloatingFrameQuietlyUpdatesRectsWithoutFiringPreferencesCallback() {
+        let store = GlassPadStore()
+        var callbackCount = 0
+        store.onPreferencesChanged = { _ in
+            callbackCount += 1
+        }
+
+        let targetRect = CodableRect(NSRect(x: 180, y: 120, width: 1080, height: 700))
+        store.saveFloatingFrameQuietly(targetRect, forDisplayKey: "display-1")
+
+        XCTAssertEqual(callbackCount, 0)
+        XCTAssertEqual(store.preferences.floatingWindowRect, targetRect)
+        XCTAssertEqual(store.preferences.floatingWindowRectsByDisplay["display-1"], targetRect)
+        XCTAssertEqual(store.preferences.displayProfiles["display-1"]?.floatingRect, targetRect)
+    }
+
+    func testScrollPageGateLocksAxisAndCommitsAtMostOnePagePerSwipe() {
+        var gate = ScrollPageGate()
+
+        // Predominantly vertical swipe is ignored when vertical stepping is disabled
+        let vertical = gate.process(
+            deltaX: 2,
+            deltaY: -40,
+            phase: .began,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 1.0
+        )
+        XCTAssertFalse(vertical.consumed)
+        XCTAssertNil(vertical.pageDelta)
+
+        // Reset via .ended
+        _ = gate.process(
+            deltaX: 0,
+            deltaY: 0,
+            phase: .ended,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 1.1
+        )
+
+        // Deliberate horizontal swipe across threshold commits exactly 1 page, never 2+
+        let began = gate.process(
+            deltaX: -20,
+            deltaY: 1,
+            phase: .began,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.0
+        )
+        XCTAssertTrue(began.consumed)
+        XCTAssertNil(began.pageDelta)
+
+        let subThreshold = gate.process(
+            deltaX: -30,
+            deltaY: 0,
+            phase: .changed,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.01
+        )
+        XCTAssertTrue(subThreshold.consumed)
+        XCTAssertNil(subThreshold.pageDelta)
+
+        let commit = gate.process(
+            deltaX: -75,
+            deltaY: 0,
+            phase: .changed,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.02
+        )
+        XCTAssertTrue(commit.consumed)
+        XCTAssertEqual(commit.pageDelta, 1)
+
+        // Additional finger movement in the same gesture is absorbed
+        let postCommit = gate.process(
+            deltaX: -140,
+            deltaY: 0,
+            phase: .changed,
+            momentumPhase: [],
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.03
+        )
+        XCTAssertTrue(postCommit.consumed)
+        XCTAssertNil(postCommit.pageDelta)
+
+        // Momentum frames after finger release MUST NOT trigger additional pages
+        let momentum = gate.process(
+            deltaX: -180,
+            deltaY: 0,
+            phase: [],
+            momentumPhase: .changed,
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.05
+        )
+        XCTAssertTrue(momentum.consumed)
+        XCTAssertNil(momentum.pageDelta)
+
+        _ = gate.process(
+            deltaX: 0,
+            deltaY: 0,
+            phase: [],
+            momentumPhase: .ended,
+            hasPreciseDeltas: true,
+            allowVerticalStepping: false,
+            timestamp: 2.2
+        )
+
+        // Fresh gesture allows reverse direction
+        _ = gate.process(deltaX: 20, deltaY: 0, phase: .began, momentumPhase: [], hasPreciseDeltas: true, allowVerticalStepping: false, timestamp: 3.0)
+        let reverseCommit = gate.process(deltaX: 110, deltaY: 0, phase: .changed, momentumPhase: [], hasPreciseDeltas: true, allowVerticalStepping: false, timestamp: 3.02)
+        XCTAssertEqual(reverseCommit.pageDelta, -1)
+    }
+
+    func testDiscreteMouseWheelAppliesCooldown() {
+        var gate = ScrollPageGate()
+        let first = gate.process(deltaX: -5, deltaY: 0, phase: [], momentumPhase: [], hasPreciseDeltas: false, allowVerticalStepping: false, timestamp: 10.0)
+        XCTAssertEqual(first.pageDelta, 1)
+
+        let tooSoon = gate.process(deltaX: -5, deltaY: 0, phase: [], momentumPhase: [], hasPreciseDeltas: false, allowVerticalStepping: false, timestamp: 10.12)
+        XCTAssertNil(tooSoon.pageDelta)
+
+        let afterCooldown = gate.process(deltaX: -5, deltaY: 0, phase: [], momentumPhase: [], hasPreciseDeltas: false, allowVerticalStepping: false, timestamp: 10.35)
+        XCTAssertEqual(afterCooldown.pageDelta, 1)
+    }
+
+    func testMacOSVersionPresetsAreVersionMatchedAndNeutralDark() {
+        let mac27 = MacOSLauncherPreset.forMacOSVersion(27)
+        XCTAssertEqual(mac27.era, .refined27)
+        XCTAssertEqual(mac27.presentationMode, .floating)
+        XCTAssertEqual(mac27.layoutMode, .continuous)
+        XCTAssertTrue(mac27.glassTintColor.isAchromatic)
+        XCTAssertEqual(mac27.gridColumns, 6)
+        XCTAssertEqual(mac27.gridRows, 4)
+        XCTAssertEqual(mac27.iconSize, 76)
+        XCTAssertEqual(mac27.gridSpacing, 10)
+        XCTAssertTrue(mac27.showCategoryBar)
+
+        let mac26 = MacOSLauncherPreset.forMacOSVersion(26)
+        XCTAssertEqual(mac26.era, .tahoe26)
+        XCTAssertEqual(mac26.glassStyle, .clear)
+        XCTAssertEqual(mac26.presentationMode, .floating)
+        XCTAssertTrue(mac26.glassTintColor.isAchromatic)
+        XCTAssertEqual(mac26.gridColumns, 6)
+        XCTAssertEqual(mac26.gridRows, 4)
+        XCTAssertEqual(mac26.iconSize, 74)
+        XCTAssertEqual(mac26.gridSpacing, 10)
+
+        let legacy = MacOSLauncherPreset.forMacOSVersion(15)
+        XCTAssertEqual(legacy.era, .classicFrosted)
+        XCTAssertEqual(legacy.presentationMode, .fullscreen)
+        XCTAssertEqual(legacy.layoutMode, .paged)
+        XCTAssertEqual(legacy.gridColumns, 7)
+        XCTAssertEqual(legacy.gridRows, 5)
+        XCTAssertEqual(legacy.iconSize, 94)
+        XCTAssertEqual(legacy.gridSpacing, 20)
+        XCTAssertFalse(legacy.showCategoryBar)
+        XCTAssertTrue(legacy.glassTintColor.isAchromatic)
+
+        for preset in ThemeProfile.builtInPresets {
+            XCTAssertTrue(preset.appearance.glassTintColor.isAchromatic, "Preset \(preset.name) should have a neutral tint")
+        }
+    }
+
+    func testDynamicFloatingHeightOnlyActivatesDuringSearch() {
+        // Switching categories while search is empty must never shrink the floating window.
+        XCTAssertFalse(LauncherWindowController.shouldApplyDynamicSearchHeight(isSearchActive: false, preferenceEnabled: true))
+        XCTAssertFalse(LauncherWindowController.shouldApplyDynamicSearchHeight(isSearchActive: false, preferenceEnabled: false))
+        XCTAssertFalse(LauncherWindowController.shouldApplyDynamicSearchHeight(isSearchActive: true, preferenceEnabled: false))
+        XCTAssertTrue(LauncherWindowController.shouldApplyDynamicSearchHeight(isSearchActive: true, preferenceEnabled: true))
+    }
+
+    @MainActor
+    func testLiveZoomResetMatchesEraDefaultIconSizeAndAppearanceCacheSeparatesModes() {
+        let store = GlassPadStore()
+        store.updatePreferences { prefs in
+            prefs.applyMacOSPreset(for: .refined27, resetWindowBounds: true)
+            prefs.appearance.iconSize = 98
+        }
+        store.adjustLiveZoom(delta: nil, reset: true)
+        XCTAssertEqual(store.preferences.iconSize, MacOSLauncherPreset.forEra(.refined27).iconSize)
+
+        let darkOpts = IconRenderOptions(pixelSize: 128, backingScale: 2.0, isDarkAppearance: true)
+        let lightOpts = IconRenderOptions(pixelSize: 128, backingScale: 2.0, isDarkAppearance: false)
+        XCTAssertNotEqual(darkOpts.cacheSignature, lightOpts.cacheSignature)
+    }
+
+    @MainActor
+    func testChangelogCoversFullZeroBetaToOneZeroTimeline() {
+        let log = WhatsNewSheet.fullChangelog
+        XCTAssertEqual(log.count, 11)
+        XCTAssertEqual(log.first?.version, "1.0.0")
+        XCTAssertEqual(log.first?.build, 11)
+        XCTAssertEqual(log.first?.channel, .stable)
+        XCTAssertEqual(log.first?.isBeta, false)
+        XCTAssertEqual(log.first?.isPrerelease, false)
+
+        XCTAssertEqual(log[1].version, "0.9.1-rc.2")
+        XCTAssertEqual(log[1].build, 10)
+        XCTAssertEqual(log[1].channel, .releaseCandidate)
+        XCTAssertTrue(log[1].isPrerelease)
+
+        XCTAssertEqual(log[2].version, "0.9.0-rc.1")
+        XCTAssertEqual(log[2].build, 9)
+        XCTAssertEqual(log[2].channel, .releaseCandidate)
+        XCTAssertTrue(log[2].isPrerelease)
+
+        XCTAssertEqual(log.last?.version, "0.1.0-beta.1")
+        XCTAssertEqual(log.last?.build, 1)
+        XCTAssertEqual(log.map(\.build), Array((1...11).reversed()))
+        XCTAssertTrue(log.dropFirst(3).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
+        XCTAssertTrue(log.allSatisfy { !$0.summary.isEmpty && !$0.changes.isEmpty })
+    }
+
+    func testGridSlotMathHitTestAndDragHysteresis() {
+        let hitCenter = GridSlotMath.hitTest(
+            point: CGPoint(x: 28 + 100 + 14 + 50, y: 10 + 120 + 22 + 45),
+            itemCount: 12,
+            columns: 5,
+            tileWidth: 100,
+            tileHeight: 120,
+            columnSpacing: 14,
+            rowSpacing: 22,
+            horizontalPadding: 28,
+            topPadding: 10
+        )
+        XCTAssertEqual(hitCenter?.index, 6)
+        XCTAssertTrue(hitCenter?.isCenterFolderZone == true)
+
+        let hitOuterEdge = GridSlotMath.hitTest(
+            point: CGPoint(x: 28 + 100 + 14 + 6, y: 10 + 120 + 22 + 50),
+            itemCount: 12,
+            columns: 5,
+            tileWidth: 100,
+            tileHeight: 120,
+            columnSpacing: 14,
+            rowSpacing: 22,
+            horizontalPadding: 28,
+            topPadding: 10
+        )
+        XCTAssertEqual(hitOuterEdge?.index, 6)
+        XCTAssertTrue(hitOuterEdge?.isCenterFolderZone == false)
+
+        let coordinator = DragCoordinator()
+        XCTAssertTrue(coordinator.shouldAllowReorder(fromIndex: 2, toIndex: 3, now: 1.0))
+        // Immediate reverse bounce inside 180ms cooldown must be rejected
+        XCTAssertFalse(coordinator.shouldAllowReorder(fromIndex: 3, toIndex: 2, now: 1.05))
+        // After cooldown it is allowed cleanly
+        XCTAssertTrue(coordinator.shouldAllowReorder(fromIndex: 3, toIndex: 2, now: 1.25))
+    }
+
+    func testIntuitiveDefaultOrderingGroupsUtilitiesAtEnd() {
+        let sample: [AppItem] = [
+            AppItem(id: "com.apple.Terminal", bundleIdentifier: "com.apple.Terminal", name: "Terminal", localizedName: "Terminal", bundleURL: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"), category: .developerTools, addedDate: Date(), version: "1", isSystemApp: true, lastModified: Date()),
+            AppItem(id: "com.apple.ActivityMonitor", bundleIdentifier: "com.apple.ActivityMonitor", name: "Activity Monitor", localizedName: "Activity Monitor", bundleURL: URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"), category: .utilities, addedDate: Date(), version: "1", isSystemApp: true, lastModified: Date()),
+            AppItem(id: "com.apple.DiskUtility", bundleIdentifier: "com.apple.DiskUtility", name: "Disk Utility", localizedName: "Disk Utility", bundleURL: URL(fileURLWithPath: "/System/Applications/Utilities/Disk Utility.app"), category: .utilities, addedDate: Date(), version: "1", isSystemApp: true, lastModified: Date()),
+            AppItem(id: "com.thirdparty.Alpha", bundleIdentifier: "com.thirdparty.Alpha", name: "Alpha", localizedName: "Alpha", bundleURL: URL(fileURLWithPath: "/Applications/Alpha.app"), category: .productivity, addedDate: Date(), version: "1", isSystemApp: false, lastModified: Date()),
+            AppItem(id: "com.apple.Safari", bundleIdentifier: "com.apple.Safari", name: "Safari", localizedName: "Safari", bundleURL: URL(fileURLWithPath: "/Applications/Safari.app"), category: .utilities, addedDate: Date(), version: "1", isSystemApp: true, lastModified: Date()),
+        ]
+
+        let entries = GlassPadStore.intuitivelyOrderedEntries(from: sample) { $0.displayTitle }
+        XCTAssertEqual(entries.count, 3)
+        XCTAssertEqual(entries[0].appID, "com.apple.Safari")
+        XCTAssertEqual(entries[1].appID, "com.thirdparty.Alpha")
+        XCTAssertEqual(entries[2].folder?.name, "Utilities")
+        XCTAssertEqual(entries[2].folder?.appIDs.count, 3)
+    }
+
+    func testWindowsStyleSnapZoneWithHysteresisAndTopEdgeTrigger() {
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = NSSize(width: 900, height: 600)
+        let centeredOrigin = FloatingWindowSnapper.centeredOrigin(for: size, in: visible)
+        let expectedTarget = NSRect(origin: centeredOrigin, size: size)
+
+        // Arms within 64pt radius of screen center
+        let armEval = FloatingWindowSnapper.evaluateSnapZone(
+            frame: NSRect(x: centeredOrigin.x + 48, y: centeredOrigin.y + 30, width: size.width, height: size.height),
+            cursorLocation: NSPoint(x: 720, y: 450),
+            visibleFrame: visible,
+            wasArmed: false,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertTrue(armEval.isArmed)
+        XCTAssertEqual(armEval.triggerKind, .centerMagnetic)
+        XCTAssertEqual(armEval.targetFrame, expectedTarget)
+
+        // Hysteresis retains armed state at 75pt (>64pt, <=88pt) when already armed, but does not arm fresh
+        let hysteresisFrame = NSRect(x: centeredOrigin.x + 75, y: centeredOrigin.y, width: size.width, height: size.height)
+        let freshAt75 = FloatingWindowSnapper.evaluateSnapZone(
+            frame: hysteresisFrame,
+            cursorLocation: NSPoint(x: 200, y: 450),
+            visibleFrame: visible,
+            wasArmed: false,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(freshAt75.isArmed)
+
+        let keptArmedAt75 = FloatingWindowSnapper.evaluateSnapZone(
+            frame: hysteresisFrame,
+            cursorLocation: NSPoint(x: 200, y: 450),
+            visibleFrame: visible,
+            wasArmed: true,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertTrue(keptArmedAt75.isArmed)
+        XCTAssertEqual(keptArmedAt75.triggerKind, .centerMagnetic)
+
+        // Past 88pt disarms cleanly
+        let pastDisarm = FloatingWindowSnapper.evaluateSnapZone(
+            frame: NSRect(x: centeredOrigin.x + 120, y: centeredOrigin.y, width: size.width, height: size.height),
+            cursorLocation: NSPoint(x: 200, y: 450),
+            visibleFrame: visible,
+            wasArmed: true,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(pastDisarm.isArmed)
+
+        // Windows-style top-center edge trigger arms even when window frame itself is far from center
+        let topEdgeEval = FloatingWindowSnapper.evaluateSnapZone(
+            frame: NSRect(x: 40, y: 120, width: size.width, height: size.height),
+            cursorLocation: NSPoint(x: 720, y: 892),
+            visibleFrame: visible,
+            wasArmed: false,
+            enabled: true,
+            bypassModifierHeld: false
+        )
+        XCTAssertTrue(topEdgeEval.isArmed)
+        XCTAssertEqual(topEdgeEval.triggerKind, .topEdgeCenter)
+        XCTAssertEqual(topEdgeEval.targetFrame, expectedTarget)
+
+        // Option bypass or disabled setting prevents arming
+        let bypassed = FloatingWindowSnapper.evaluateSnapZone(
+            frame: expectedTarget,
+            cursorLocation: NSPoint(x: 720, y: 892),
+            visibleFrame: visible,
+            wasArmed: true,
+            enabled: true,
+            bypassModifierHeld: true
+        )
+        XCTAssertFalse(bypassed.isArmed)
+
+        let disabled = FloatingWindowSnapper.evaluateSnapZone(
+            frame: expectedTarget,
+            cursorLocation: NSPoint(x: 720, y: 892),
+            visibleFrame: visible,
+            wasArmed: true,
+            enabled: false,
+            bypassModifierHeld: false
+        )
+        XCTAssertFalse(disabled.isArmed)
+    }
+
+    func testFastIconCacheDirectKeyLookup() async {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("glasspad-icon-cache-test-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let cacheService = IconCacheService(cacheRootDirectory: tempDir, customIconsDirectory: tempDir)
+        let app = AppItem(
+            id: "test.symbol.app",
+            bundleIdentifier: "test.symbol.app",
+            name: "Symbol App",
+            localizedName: "Symbol App",
+            bundleURL: URL(fileURLWithPath: "/System/Applications/Calculator.app"),
+            category: .utilities,
+            addedDate: Date(),
+            version: "1.0",
+            isSystemApp: true,
+            lastModified: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let opts = IconRenderOptions(
+            pixelSize: 128,
+            backingScale: 2.0,
+            customOverride: .sfSymbol(name: "star.fill", symbolColor: .defaultOcean, backgroundColor: .slateGraphite)
+        )
+
+        XCTAssertNil(cacheService.cachedIcon(for: app, options: opts))
+        let rendered = await cacheService.icon(for: app, options: opts)
+        XCTAssertNotNil(rendered)
+        // Synchronous zero-crypto lookup must hit fastCache immediately after render.
+        let fastHit = cacheService.cachedIcon(for: app, options: opts)
+        XCTAssertNotNil(fastHit)
+        XCTAssertEqual(fastHit?.width ?? 0, rendered?.width ?? -1)
+        XCTAssertEqual(fastHit?.height ?? 0, rendered?.height ?? -1)
+
+        // After idle memory trim, fastCache is cleared and then repopulates cleanly from disk PNG.
+        let trimmedCount = await cacheService.trimMemoryCache()
+        XCTAssertGreaterThanOrEqual(trimmedCount, 1)
+        XCTAssertNil(cacheService.cachedIcon(for: app, options: opts))
+
+        let reloaded = await cacheService.icon(for: app, options: opts)
+        XCTAssertNotNil(reloaded)
+        XCTAssertNotNil(cacheService.cachedIcon(for: app, options: opts))
+    }
+}

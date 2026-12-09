@@ -1,0 +1,187 @@
+import XCTest
+@testable import GlassPad
+
+@MainActor
+final class StoreLayoutTests: XCTestCase {
+    private func makeSampleApps() -> [AppItem] {
+        [
+            AppItem(
+                id: "com.app.one",
+                bundleIdentifier: "com.app.one",
+                name: "Alpha",
+                localizedName: "Alpha",
+                bundleURL: URL(fileURLWithPath: "/Applications/Alpha.app"),
+                category: .productivity,
+                addedDate: Date(timeIntervalSince1970: 100),
+                version: "1.0",
+                isSystemApp: false,
+                lastModified: Date()
+            ),
+            AppItem(
+                id: "com.app.two",
+                bundleIdentifier: "com.app.two",
+                name: "Beta",
+                localizedName: "Beta",
+                bundleURL: URL(fileURLWithPath: "/Applications/Beta.app"),
+                category: .developerTools,
+                addedDate: Date(timeIntervalSince1970: 200),
+                version: "1.0",
+                isSystemApp: false,
+                lastModified: Date()
+            ),
+            AppItem(
+                id: "com.app.three",
+                bundleIdentifier: "com.app.three",
+                name: "Gamma",
+                localizedName: "Gamma",
+                bundleURL: URL(fileURLWithPath: "/Applications/Gamma.app"),
+                category: .utilities,
+                addedDate: Date(),
+                version: "1.0",
+                isSystemApp: false,
+                lastModified: Date()
+            ),
+        ]
+    }
+
+    private func makeIsolatedStore() -> GlassPadStore {
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GlassPadStoreTest-\(UUID().uuidString).json")
+        return GlassPadStore(
+            discoveryService: AppDiscoveryService(),
+            persistenceService: PersistenceService(stateFileURL: tempURL),
+            iconCacheService: IconCacheService()
+        )
+    }
+
+    func testDefaultContinuousScrollAndProgressiveEscapeFlow() {
+        let store = makeIsolatedStore()
+        let apps = makeSampleApps()
+        store.reconcileDiscoveredApps(apps)
+
+        // Default scroll mode must be Continuous Vertical Scroll
+        XCTAssertEqual(store.preferences.layoutMode, .continuous)
+
+        let folder = store.createFolder(draggingAppID: "com.app.two", ontoAppID: "com.app.one")
+        store.searchQuery = "alp"
+        store.openFolderID = folder?.id
+        store.isEditMode = true
+        store.selectedAppIDs = ["com.app.three"]
+
+        // Strict progressive Esc order:
+        // 1) Clear search first
+        XCTAssertEqual(store.handleEscape(), .clearedSearch)
+        XCTAssertTrue(store.searchQuery.isEmpty)
+
+        // 2) Close open folder/popover next
+        XCTAssertEqual(store.handleEscape(), .closedOverlay)
+        XCTAssertNil(store.openFolderID)
+
+        // 3) Exit multi-select / edit mode next
+        XCTAssertEqual(store.handleEscape(), .exitedEditMode)
+        XCTAssertFalse(store.isEditMode)
+        XCTAssertTrue(store.selectedAppIDs.isEmpty)
+
+        // 4) Dismiss launcher last
+        XCTAssertEqual(store.handleEscape(), .dismissLauncher)
+    }
+
+    func testFolderCreationCustomizationSortingAndAutoDissolution() throws {
+        let store = makeIsolatedStore()
+        store.reconcileDiscoveredApps(makeSampleApps())
+        XCTAssertEqual(store.entries.count, 3)
+
+        let folder = try XCTUnwrap(store.createFolder(draggingAppID: "com.app.two", ontoAppID: "com.app.one"))
+        XCTAssertEqual(folder.appIDs, ["com.app.one", "com.app.two"])
+
+        // Customize folder appearance & sort
+        store.updateFolderAppearance(
+            id: folder.id,
+            tintColor: .auroraMint,
+            previewStyle: .grid2x2,
+            badgeSymbol: "hammer.fill"
+        )
+        store.addApp("com.app.three", toFolder: folder.id)
+        store.moveAppInFolder(folderID: folder.id, fromAppID: "com.app.three", toAppID: "com.app.one")
+        XCTAssertEqual(store.entries.first?.folder?.appIDs, ["com.app.three", "com.app.one", "com.app.two"])
+
+        store.sortFolderAlphabetically(id: folder.id)
+        XCTAssertEqual(store.entries.first?.folder?.appIDs, ["com.app.one", "com.app.two", "com.app.three"])
+        XCTAssertEqual(store.entries.first?.folder?.previewStyle, .grid2x2)
+        XCTAssertEqual(store.entries.first?.folder?.badgeSymbol, "hammer.fill")
+
+        // Remove apps; folder stays until last app is removed
+        store.removeApp("com.app.three", fromFolder: folder.id)
+        store.removeApp("com.app.one", fromFolder: folder.id)
+        XCTAssertEqual(store.entries.filter(\.isFolder).count, 1)
+
+        store.removeApp("com.app.two", fromFolder: folder.id)
+        XCTAssertEqual(store.entries.filter(\.isFolder).count, 0)
+        XCTAssertEqual(Set(store.entries.compactMap(\.appID)), ["com.app.one", "com.app.two", "com.app.three"])
+    }
+
+    func testDragRollbackMultiSelectBatchAndNewAppBadge() throws {
+        let store = makeIsolatedStore()
+        let apps = makeSampleApps()
+        store.reconcileDiscoveredApps(apps)
+
+        // Gamma was added today -> New App badge true until launched once
+        XCTAssertTrue(store.isNewApp(apps[2]))
+        XCTAssertFalse(store.isNewApp(apps[0]))
+        store.recordLaunch(appID: apps[2].id)
+        XCTAssertFalse(store.isNewApp(apps[2]))
+
+        // Drag snapshot rollback restores original order
+        let originalOrder = store.entries
+        store.beginDragSnapshot()
+        store.moveEntry(fromID: "app:com.app.three", toID: "app:com.app.one")
+        XCTAssertNotEqual(store.entries, originalOrder)
+        store.rollbackDragSnapshot()
+        XCTAssertEqual(store.entries, originalOrder)
+
+        // Multi-select batch folder creation
+        store.isEditMode = true
+        store.toggleMultiSelect(appID: "com.app.one")
+        store.toggleMultiSelect(appID: "com.app.two")
+        let batchFolder = try XCTUnwrap(store.createFolderFromSelectedApps(name: "Suite"))
+        XCTAssertEqual(batchFolder.name, "Suite")
+        XCTAssertEqual(Set(batchFolder.appIDs), ["com.app.one", "com.app.two"])
+        XCTAssertFalse(store.isEditMode)
+    }
+
+    func testCustomizationsCategoryOrderAndThemeProfiles() throws {
+        let store = makeIsolatedStore()
+        store.reconcileDiscoveredApps(makeSampleApps())
+
+        // Non-destructive display name & alias override
+        store.updateCustomization(for: "com.app.one", displayName: "Zebra Custom", aliases: ["workhorse"])
+        XCTAssertEqual(store.displayName(for: store.appsByID["com.app.one"]!), "Zebra Custom")
+        XCTAssertEqual(store.aliases(for: store.appsByID["com.app.one"]!), ["workhorse"])
+
+        // Category pill reordering
+        let initialFilters = store.orderedFilters(runningBundleIDs: [])
+        XCTAssertTrue(initialFilters.count >= 3)
+        let firstKey = initialFilters[0].storageKey
+        let secondKey = initialFilters[1].storageKey
+        store.moveCategoryFilter(fromKey: secondKey, toKey: firstKey, runningBundleIDs: [])
+        let reordered = store.orderedFilters(runningBundleIDs: [])
+        XCTAssertEqual(reordered[0].storageKey, secondKey)
+
+        // Theme profiles create, apply, delete
+        store.updatePreferences { $0.appearance.windowCornerRadius = 32 }
+        let savedProfile = try XCTUnwrap(store.saveCurrentAsThemeProfile(name: "Rounded Studio"))
+        XCTAssertEqual(savedProfile.appearance.windowCornerRadius, 32)
+        store.applyThemeProfile(ThemeProfile.builtInPresets[0])
+        XCTAssertEqual(store.preferences.appearance.glassEra, .refined27)
+        XCTAssertTrue(store.preferences.appearance.glassTintColor.isAchromatic)
+        if let mac26 = ThemeProfile.builtInPresets.first(where: { $0.id == ThemeProfile.tahoeClearID }) {
+            store.applyThemeProfile(mac26)
+            XCTAssertEqual(store.preferences.appearance.glassEra, .tahoe26)
+            XCTAssertTrue(store.preferences.appearance.glassTintColor.isAchromatic)
+        } else {
+            XCTFail("Expected macOS 26 preset")
+        }
+        store.deleteThemeProfile(id: savedProfile.id)
+        XCTAssertFalse(store.themeProfiles.contains(where: { $0.id == savedProfile.id }))
+    }
+}

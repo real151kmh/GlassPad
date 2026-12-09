@@ -1,0 +1,106 @@
+import AppKit
+import Foundation
+
+enum DockShortcutError: LocalizedError, Sendable {
+    case missingTemplateBundle
+    case invalidDestinationExtension
+    case protectedBundleDestination
+
+    var errorDescription: String? {
+        switch self {
+        case .missingTemplateBundle:
+            return "Embedded GlassPad Launcher shortcut bundle was not found inside GlassPad.app."
+        case .invalidDestinationExtension:
+            return "Shortcut destination must end with .app."
+        case .protectedBundleDestination:
+            return "Cannot overwrite the main GlassPad application bundle."
+        }
+    }
+}
+
+/// Installs, validates, reveals, and removes the dot-less (`LSUIElement = true`) GlassPad Dock Launcher shortcut bundle.
+@MainActor
+enum DockShortcutManager {
+    static let shortcutBundleID = "com.151kmh.GlassPad.Launcher"
+    static let defaultShortcutFilename = "GlassPad Launcher.app"
+
+    static var defaultInstallURL: URL {
+        let userApps = FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
+        return userApps.appendingPathComponent(defaultShortcutFilename, isDirectory: true)
+    }
+
+    static func embeddedTemplateURL(in mainBundle: Bundle = .main) -> URL? {
+        let candidate = mainBundle.bundleURL
+            .appendingPathComponent("Contents/Library", isDirectory: true)
+            .appendingPathComponent(defaultShortcutFilename, isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
+    }
+
+    static func resolvedInstalledURL(customPath: String?) -> URL? {
+        if let customPath, !customPath.isEmpty {
+            let customURL = URL(fileURLWithPath: customPath, isDirectory: true)
+            if isValidShortcutBundle(at: customURL) {
+                return customURL
+            }
+        }
+        let standard = defaultInstallURL
+        return isValidShortcutBundle(at: standard) ? standard : nil
+    }
+
+    static func isValidShortcutBundle(at url: URL) -> Bool {
+        let fm = FileManager.default
+        guard url.pathExtension.lowercased() == "app",
+              fm.fileExists(atPath: url.path) else {
+            return false
+        }
+        let plistURL = url.appendingPathComponent("Contents/Info.plist", isDirectory: false)
+        guard let dict = NSDictionary(contentsOf: plistURL),
+              let bundleID = dict["CFBundleIdentifier"] as? String else {
+            return false
+        }
+        return bundleID == shortcutBundleID
+    }
+
+    @discardableResult
+    static func installShortcut(
+        to destinationURL: URL? = nil,
+        templateURL: URL? = embeddedTemplateURL()
+    ) throws -> URL {
+        guard let templateURL, isValidShortcutBundle(at: templateURL) else {
+            throw DockShortcutError.missingTemplateBundle
+        }
+
+        let targetURL = (destinationURL ?? defaultInstallURL).standardizedFileURL
+        guard targetURL.pathExtension.lowercased() == "app" else {
+            throw DockShortcutError.invalidDestinationExtension
+        }
+
+        let mainAppPath = URL(fileURLWithPath: "/Applications/GlassPad.app").standardizedFileURL.path
+        let currentAppPath = Bundle.main.bundleURL.standardizedFileURL.path
+        if targetURL.path == mainAppPath || targetURL.path == currentAppPath {
+            throw DockShortcutError.protectedBundleDestination
+        }
+
+        let fm = FileManager.default
+        let parentDir = targetURL.deletingLastPathComponent()
+        try fm.createDirectory(at: parentDir, withIntermediateDirectories: true)
+
+        if fm.fileExists(atPath: targetURL.path) {
+            try fm.removeItem(at: targetURL)
+        }
+
+        try fm.copyItem(at: templateURL, to: targetURL)
+        try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: targetURL.path)
+        return targetURL
+    }
+
+    static func removeShortcut(at url: URL) throws {
+        guard isValidShortcutBundle(at: url) else { return }
+        try FileManager.default.removeItem(at: url)
+    }
+
+    static func revealInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}

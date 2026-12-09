@@ -1,0 +1,314 @@
+import AppKit
+import SwiftUI
+
+/// Structured release entry displayed in About → Changelog & Release Notes.
+struct ChangelogRelease: Identifiable, Equatable, Sendable {
+    enum ReleaseChannel: String, Equatable, Sendable {
+        case beta = "Beta"
+        case releaseCandidate = "RC"
+        case stable = "Release"
+    }
+
+    let version: String
+    let build: Int
+    let title: String
+    let channel: ReleaseChannel
+    let summary: String
+    let changes: [String]
+
+    var id: String { "\(version)-\(build)" }
+    var isBeta: Bool { channel == .beta }
+    var isPrerelease: Bool { channel != .stable }
+}
+
+/// Complete GlassPad release & 0.x beta/RC changelog viewer accessible from About.
+struct WhatsNewSheet: View {
+    let onDismiss: () -> Void
+
+    @State private var selectedScope: Scope = .highlights
+
+    private enum Scope: String, CaseIterable, Identifiable {
+        case highlights = "1.0.0 Highlights"
+        case fullHistory = "Full History (0.1 → 1.0)"
+        var id: String { rawValue }
+    }
+
+    static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.0.0",
+            build: 11,
+            title: "Stable Production Release",
+            channel: .stable,
+            summary: "First stable 1.0.0 release of GlassPad by 151kmh, adding the dot-less Dock Launcher shortcut, Separate Settings Dock app mode, and clean LaunchServices macOS Apps menu registration.",
+            changes: [
+                "Added the embedded GlassPadLauncher target (`GlassPad Launcher.app`, `LSUIElement = true`) so a Dock shortcut opens GlassPad like Apple's Apps icon with zero running dot and zero Quit/Close menu.",
+                "Added Separate Settings App Mode (`showSettingsInDockWhenOpen`, `directLaunchOpensSettings`, `Background Only` visibility, and `glasspad://settings`) so GlassPad Settings runs as its own Dock app when opened.",
+                "Added the Dock Shortcut & Separate Settings controls and one-click `Use Separate Mode` workflow inside Settings → General.",
+                "Cleaned build/staging LaunchServices registration (`lsregister -u`) in `build_dmg.sh` so `/Applications/GlassPad.app` registers uniquely in macOS's Apps menu.",
+                "Set `LSApplicationCategoryType` on the nested shortcut target, aligned all targets at version `1.0.0` (Build 11), and shipped complete README + visual documentation."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.9.1-rc.2",
+            build: 10,
+            title: "Ergonomics, Windows-Style Snap & Sustained 120Hz",
+            channel: .releaseCandidate,
+            summary: "Release Candidate 2 fixing disclosure hit areas, window drag coverage, Windows-style center snapping, sustained 120Hz scrolling, and icon hover stability.",
+            changes: [
+                "Added FullRowDisclosureGroupStyle across Settings so clicking anywhere on a row (chevron, label text, or trailing space) toggles expansion.",
+                "Replaced `performDrag` with deterministic `NSWindow.trackEvents` dragging across an unobstructed 68pt top chrome band and 24pt side gutters while keeping 7pt perimeter resize edges intact.",
+                "Upgraded center snap into a Windows-Snap-style frosted preview card rendered directly below the dragged window with 64pt/88pt hysteresis and a top-center edge trigger.",
+                "Added ProMotionRefreshBooster, LiveScrollGate hover suppression, decoupled `hostedView` above `NSGlassEffectView`, grid-level `GridFileDropDelegate`, and zero-crypto main-thread icon cache keys.",
+                "Replaced `NSCache` in `IconCacheService` with an `OSAllocatedUnfairLock`-guarded bounded dictionary and self-healing `AsyncAppIconView`/`AsyncPinnedIconView` state so icons never flash monochrome placeholders on hover."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.9.0-rc.1",
+            build: 9,
+            title: "DMG Installer Overhaul & In-App Changelog",
+            channel: .releaseCandidate,
+            summary: "Release Candidate 1 rebuilding the DMG installer geometry/contrast and adding the unified changelog viewer.",
+            changes: [
+                "Rebuilt `GlassPad-1.0.0-by-151kmh.dmg` with a high-contrast light frosted backdrop (`660 × 400` 72-DPI PNG), centered landing plates, and off-canvas hidden dotfiles.",
+                "Added the segmented `Changelog & Release Notes` sheet inside Settings → About and stripped stray `.DS_Store` metadata from bundle resources."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.8.0-beta.8",
+            build: 8,
+            title: "Live QA & Visual Craft Polish",
+            channel: .beta,
+            summary: "End-to-end live audit pass refining Liquid Glass diffusion, Light/Dark fidelity, folder ergonomics, and Settings clarity.",
+            changes: [
+                "Replaced layer-opacity open/close fades with a 120Hz `CADisplayLink` window-alpha animator paired with GPU scale transforms to eliminate behind-window blur ghosting.",
+                "Wired Translucency, Blur Intensity, and Rim Highlight sliders directly to `WindowGlassContainerView` while keeping behind-window blur opaque so sharp text never leaks through.",
+                "Filtered duplicate Siri system agent bundle (`com.apple.campo`) and matched icon extraction to Light/Dark drawing appearances.",
+                "Collapsed the Folder Overlay header to a clean ellipsis menu + close button and tuned folder pagination (12 per page, 575pt max) so Row 3 labels never clip.",
+                "Presented Quick Actions as a centered sheet, aligned Onboarding Step 2 toggles full-width, added right-click app menus to Compact List View, and hid disabled trackpad sub-toggles."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.7.0-beta.7",
+            build: 7,
+            title: "Category Height Fix, Tighter Grid & Context Menus",
+            channel: .beta,
+            summary: "Solved dynamic height persistence bugs, increased default icon visibility, removed magnetic snap jitter, and added blank-space menus.",
+            changes: [
+                "Restricted floating dynamic auto-height to active search queries only so switching or swiping categories never shrinks or locks the window height.",
+                "Updated macOS 27/26 defaults to 6-column grids with larger icons (76pt / 74pt) and tighter padding so more apps fit comfortably.",
+                "Rebuilt drag-to-center snapping with alignment guides and smooth 120Hz ease-out glide on mouse release—zero cursor fighting.",
+                "Grouped the toolbar menu into structured submenus and added a Finder-style blank-space right-click context menu."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.6.0-beta.6",
+            build: 6,
+            title: "macOS Version Defaults & 120Hz Direct Drag",
+            channel: .beta,
+            summary: "Aligned fresh presets with the host macOS era, eliminated grid drag stutter, and reorganized Settings into 7 native tabs.",
+            changes: [
+                "Adopted neutral obsidian glass defaults with zero blue tint, automatically matching macOS 27, macOS 26, or Classic Launchpad geometry.",
+                "Replaced legacy AppKit drop sessions on the root grid with 120Hz direct-manipulation DragGesture, slot math, swap hysteresis, and an isolated cursor overlay.",
+                "Added intuitive initial app ordering grouping Apple utilities into a dedicated Utilities folder.",
+                "Consolidated Settings into General, Appearance, Layout, Shortcuts, Apps, Advanced, and About."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.5.0-beta.5",
+            build: 5,
+            title: "Window Layering & Center Snap Guides",
+            channel: .beta,
+            summary: "Harmonized z-order between the launcher, Settings, and system panels alongside center-snapping tools.",
+            changes: [
+                "Coordinated window levels so Settings, NSColorPanel, and Open/Save sheets never fight or drop behind GlassPad.",
+                "Added persistent floating window position/size memory per display, double-click header centering, ⌥⌘C shortcut, and crosshair snap guides."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.4.0-beta.4",
+            build: 4,
+            title: "120Hz ProMotion Architecture & Settings Z-Order",
+            channel: .beta,
+            summary: "Eliminated sub-60Hz SwiftUI invalidation storms, fixed behind-window blur, and rebuilt scrolling physics.",
+            changes: [
+                "Moved tile hover state locally into pure Equatable grid cells and stripped offscreen per-tile blur/shadow passes.",
+                "Paired AppKit behind-window NSVisualEffectView blurring with macOS 26+ NSGlassEffectView.",
+                "Replaced SwiftUI Settings scene with SettingsWindowController so Settings opens reliably above the launcher panel.",
+                "Restored unobstructed vertical scrolling by default and added strict single-page momentum gating in Paged mode."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.3.0-beta.3",
+            build: 3,
+            title: "Spaces, Launchpad Importer & Power Workflows",
+            channel: .beta,
+            summary: "Major expansion adding workspaces, legacy Launchpad migration, Smart/Nested folders, List View, Undo/Redo, and automation.",
+            changes: [
+                "Added multi-layout Launcher Spaces (⌘⌥1–9, ⌃←/⌃→) with per-display auto-switch rules.",
+                "Added read-only Classic macOS Launchpad SQLite database dry-run preview and importer.",
+                "Added hardware F4 Launchpad key capture, Safari/Chrome/Edge/CrossOver/Steam discovery, and pinned files/folders/Shortcuts.",
+                "Added Smart Dynamic Folders, 2-level nested folders, drag-to-open files on app icons, Quick Actions (Space), Compact List View (⌘L), Undo/Redo (⌘Z), 24h bundle tombstones, AppIntents, and glasspad:// URLs."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.2.0-beta.2",
+            build: 2,
+            title: "Glass Eras, Customizations & Trackpad Gestures",
+            channel: .beta,
+            summary: "Introduced customizable glass presets, visual appearance controls, app renaming, and global multi-finger gestures.",
+            changes: [
+                "Added selectable Glass Eras (macOS 27, macOS 26, Classic), accent swatches, typography/font pickers, icon styles, and portable Theme Profiles.",
+                "Added ⌘1–⌘9 quick-launch keycaps, optional Favorites mini-dock, multi-select batch edit mode, non-destructive custom names/aliases/icons, and clutter helper cleanup.",
+                "Added opt-in Trackpad Gesture Engine (4/5-finger pinch, taps, swipes) and Hot Corners with sensitivity tuning and a live tester."
+            ]
+        ),
+        ChangelogRelease(
+            version: "0.1.0-beta.1",
+            build: 1,
+            title: "Initial Swift 6 Launchpad Foundation",
+            channel: .beta,
+            summary: "First end-to-end native beta of GlassPad engineered cleanly with Swift 6 strict concurrency, SwiftUI, AppKit, and Hardened Runtime.",
+            changes: [
+                "Built multi-directory .app bundle discovery (/Applications, /System/Applications, Cryptexes, ~/Applications), FSEvents live monitoring, and off-thread icon caching.",
+                "Implemented Floating Panel and Fullscreen Overlay modes with multi-monitor cursor placement.",
+                "Implemented manual folders, category bar, typo-tolerant fuzzy search, full keyboard navigation, Menu Bar status item, Start at Login (SMAppService), hidden apps, and atomic JSON backup/restore."
+            ]
+        ),
+    ]
+
+    private let highlights: [(symbol: String, title: String, detail: String)] = [
+        ("sparkles.rectangle.stack", "Native Liquid Glass Eras", "Crafted for macOS 27, macOS 26 (Tahoe), and Classic Frosted styles with true behind-window blur and Dark/Light adaptation."),
+        ("dock.rectangle", "Dot-Less Dock Shortcut & Separate Settings", "Embedded LSUIElement Dock shortcut works like Apple's Apps icon while Settings opens as its own Dock app."),
+        ("bolt.horizontal", "Sustained 120Hz ProMotion Engine", "ProMotionRefreshBooster, decoupled glass backdrop, bounded Retina icon cache, and pure Equatable grid tiles."),
+        ("macwindow.on.rectangle", "Windows-Style Center Snap & Drag Chrome", "Wide 68pt top drag chrome with 24pt side gutters plus frosted behind-window Snap to Center preview cards."),
+        ("square.stack.3d.forward.dottedline", "Spaces, Smart Folders & Importer", "Independent workspaces (⌘⌥1–9), 2-level nested & Smart folders, and read-only Classic Launchpad SQLite import."),
+        ("lock.shield", "100% Local & Private", "Zero network entitlements, zero telemetry, safe NSWorkspace launching, Undo/Redo (⌘Z), and 24-hour update tombstones."),
+    ]
+
+    var body: some View {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "11"
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                if let appIcon = NSApp.applicationIconImage {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .frame(width: 48, height: 48)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("GlassPad Changelog & Release Notes")
+                        .font(.title3.weight(.semibold))
+                    Text("Version \(version) (Build \(build)) • Made by 151kmh")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+
+            Picker("View", selection: $selectedScope) {
+                ForEach(Scope.allCases) { scope in
+                    Text(scope.rawValue).tag(scope)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            Divider()
+
+            ScrollView(.vertical) {
+                if selectedScope == .highlights {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(highlights, id: \.title) { item in
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: item.symbol)
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 28, height: 28)
+                                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                        .font(.subheadline.weight(.medium))
+                                    Text(item.detail)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(Self.fullChangelog) { release in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    Text("v\(release.version)")
+                                        .font(.subheadline.weight(.semibold))
+                                    Text("Build \(release.build)")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                    Text(release.channel.rawValue)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(release.isPrerelease ? .secondary : .primary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 1.5)
+                                        .background(
+                                            (release.isPrerelease ? Color.primary.opacity(0.07) : Color.accentColor.opacity(0.22)),
+                                            in: Capsule()
+                                        )
+                                    Spacer()
+                                }
+
+                                Text(release.title)
+                                    .font(.callout.weight(.medium))
+
+                                Text(release.summary)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ForEach(release.changes, id: \.self) { change in
+                                        HStack(alignment: .top, spacing: 6) {
+                                            Text("•")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.secondary)
+                                            Text(change)
+                                                .font(.caption)
+                                                .foregroundStyle(.primary.opacity(0.88))
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                    }
+                                }
+                                .padding(.top, 2)
+                            }
+                            .padding(12)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .frame(height: 330)
+
+            HStack {
+                Text("© 2026 151kmh. All rights reserved.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                Button("Close") {
+                    onDismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(22)
+        .frame(width: 560)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("GlassPad Changelog and Release Notes")
+    }
+}
