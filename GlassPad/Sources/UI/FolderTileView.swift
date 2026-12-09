@@ -1,5 +1,57 @@
 import SwiftUI
 
+/// Dynamic mini-icon grid geometry scaled cleanly from the number of preview apps inside a folder.
+struct FolderPreviewMetrics: Equatable, Sendable {
+    let columns: Int
+    let miniSize: CGFloat
+    let gap: CGFloat
+
+    static func resolve(
+        appCount: Int,
+        preferredStyle: FolderPreviewStyle,
+        tileSize: CGFloat
+    ) -> FolderPreviewMetrics {
+        let clampedCount = min(max(appCount, 1), preferredStyle.maxPreviewCount)
+        if clampedCount == 1 {
+            return FolderPreviewMetrics(
+                columns: 1,
+                miniSize: max(16, tileSize * 0.54),
+                gap: 0
+            )
+        }
+        if clampedCount == 2 {
+            let gap = max(4, tileSize * 0.065)
+            return FolderPreviewMetrics(
+                columns: 2,
+                miniSize: max(14, (tileSize * 0.78 - gap) / 2.0),
+                gap: gap
+            )
+        }
+        if clampedCount <= 4 || preferredStyle == .grid2x2 {
+            let gap = max(4, tileSize * 0.065)
+            return FolderPreviewMetrics(
+                columns: 2,
+                miniSize: max(13, (tileSize * 0.74 - gap) / 2.0),
+                gap: gap
+            )
+        }
+        if clampedCount <= 6 {
+            let gap = max(2.5, tileSize * 0.048)
+            return FolderPreviewMetrics(
+                columns: 3,
+                miniSize: max(12, (tileSize * 0.76 - gap * 2.0) / 3.0),
+                gap: gap
+            )
+        }
+        let gap = max(2, tileSize * 0.045)
+        return FolderPreviewMetrics(
+            columns: 3,
+            miniSize: max(11, (tileSize * 0.72 - gap * 2.0) / 3.0),
+            gap: gap
+        )
+    }
+}
+
 /// Pure `Equatable` manual folder tile with GPU-light translucent squircle and static mini-icon grid.
 struct FolderTileView: View, Equatable {
     let folder: AppFolder
@@ -36,9 +88,11 @@ struct FolderTileView: View, Equatable {
     }
 
     var body: some View {
-        let cols = folder.previewStyle.columns
-        let gap = miniGap
-        let miniSize = miniIconSize
+        let metrics = FolderPreviewMetrics.resolve(
+            appCount: previewApps.count,
+            preferredStyle: folder.previewStyle,
+            tileSize: tileSize
+        )
 
         VStack(spacing: 3) {
             ZStack {
@@ -66,9 +120,9 @@ struct FolderTileView: View, Equatable {
 
                 StaticMiniIconGrid(
                     apps: previewApps,
-                    columns: cols,
-                    miniSize: miniSize,
-                    gap: gap,
+                    columns: metrics.columns,
+                    miniSize: metrics.miniSize,
+                    gap: metrics.gap,
                     appearanceMode: style.iconAppearanceMode,
                     uniformSquircle: style.uniformSquircleIcons,
                     accentColor: style.accentColor,
@@ -174,15 +228,6 @@ struct FolderTileView: View, Equatable {
             }
         }
     }
-
-    private var miniGap: CGFloat {
-        folder.previewStyle == .grid2x2 ? max(4, tileSize * 0.065) : max(2, tileSize * 0.045)
-    }
-
-    private var miniIconSize: CGFloat {
-        let cols = CGFloat(folder.previewStyle.columns)
-        return max(11, (tileSize * 0.72 - miniGap * (cols - 1)) / cols)
-    }
 }
 
 /// GPU-cheap Smart Dynamic Folder tile using quiet corner symbol instead of loud capsules.
@@ -229,11 +274,17 @@ struct SmartFolderTileView: View, Equatable {
                     )
                     .frame(width: tileSize, height: tileSize)
 
+                let preview = Array(evaluatedApps.prefix(4))
+                let metrics = FolderPreviewMetrics.resolve(
+                    appCount: preview.count,
+                    preferredStyle: .grid2x2,
+                    tileSize: tileSize
+                )
                 StaticMiniIconGrid(
-                    apps: Array(evaluatedApps.prefix(4)),
-                    columns: 2,
-                    miniSize: miniIconSize,
-                    gap: 4,
+                    apps: preview,
+                    columns: metrics.columns,
+                    miniSize: metrics.miniSize,
+                    gap: metrics.gap,
                     appearanceMode: style.iconAppearanceMode,
                     uniformSquircle: style.uniformSquircleIcons,
                     accentColor: style.accentColor,
@@ -313,10 +364,6 @@ struct SmartFolderTileView: View, Equatable {
                 Label("Remove Smart Folder", systemImage: "trash")
             }
         }
-    }
-
-    private var miniIconSize: CGFloat {
-        max(14, (tileSize * 0.70 - 4) / 2.0)
     }
 }
 
@@ -441,7 +488,7 @@ struct PinnedItemTileView: View, Equatable {
     }
 }
 
-/// Static non-scrolling 2x2 / 3x3 mini-icon layout replacing heavyweight nested `LazyVGrid` inside folder tiles.
+/// Static non-scrolling mini-icon layout replacing heavyweight nested `LazyVGrid` inside folder tiles.
 private struct StaticMiniIconGrid: View {
     let apps: [AppItem]
     let columns: Int
@@ -454,27 +501,24 @@ private struct StaticMiniIconGrid: View {
 
     var body: some View {
         let rows = Int(ceil(Double(apps.count) / Double(max(1, columns))))
-        VStack(alignment: .leading, spacing: gap) {
+        VStack(alignment: .center, spacing: gap) {
             ForEach(0..<rows, id: \.self) { rowIdx in
+                let start = rowIdx * columns
+                let end = min(start + columns, apps.count)
                 HStack(spacing: gap) {
-                    ForEach(0..<columns, id: \.self) { colIdx in
-                        let idx = rowIdx * columns + colIdx
-                        if idx < apps.count {
-                            let app = apps[idx]
-                            AsyncAppIconView(
-                                app: app,
-                                size: miniSize,
-                                appearanceMode: appearanceMode,
-                                uniformSquircle: uniformSquircle,
-                                accentColor: accentColor,
-                                customOverride: nil,
-                                iconCacheService: iconCacheService
-                            )
-                            .equatable()
-                            .clipShape(RoundedRectangle(cornerRadius: miniSize * 0.22, style: .continuous))
-                        } else {
-                            Color.clear.frame(width: miniSize, height: miniSize)
-                        }
+                    ForEach(start..<end, id: \.self) { idx in
+                        let app = apps[idx]
+                        AsyncAppIconView(
+                            app: app,
+                            size: miniSize,
+                            appearanceMode: appearanceMode,
+                            uniformSquircle: uniformSquircle,
+                            accentColor: accentColor,
+                            customOverride: nil,
+                            iconCacheService: iconCacheService
+                        )
+                        .equatable()
+                        .clipShape(RoundedRectangle(cornerRadius: miniSize * 0.22, style: .continuous))
                     }
                 }
             }

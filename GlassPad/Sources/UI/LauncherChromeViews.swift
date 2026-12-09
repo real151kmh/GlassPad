@@ -403,53 +403,95 @@ struct LauncherMultiSelectBarView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("\(store.selectedAppIDs.count) selected")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(.primary)
+            if store.isPickingAppsForNewFolder {
+                Label {
+                    Text(
+                        store.selectedAppIDs.count < 2
+                            ? "Select 2+ apps for New Folder (\(store.selectedAppIDs.count) selected)"
+                            : "New Folder (\(store.selectedAppIDs.count) apps selected)"
+                    )
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "folder.badge.plus")
+                        .foregroundStyle(Color.accentColor)
+                }
 
-            Divider().frame(height: 16)
+                Spacer()
 
-            Button {
-                _ = store.createFolderFromSelectedApps()
-            } label: {
-                Label("New Folder", systemImage: "folder.badge.plus")
-            }
-            .disabled(store.selectedAppIDs.count < 2)
+                Button("Cancel") {
+                    store.isEditMode = false
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
 
-            if !store.customCategories.isEmpty {
-                Menu {
-                    ForEach(store.customCategories) { cat in
-                        Button(cat.name) {
-                            store.assignSelectedApps(toCustomCategory: cat.id)
-                        }
-                    }
+                Button {
+                    _ = store.createFolderFromSelectedApps()
                 } label: {
-                    Label("Add to Category", systemImage: "tag")
+                    Label("Create Folder", systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(store.selectedAppIDs.count < 2)
+            } else {
+                Text("\(store.selectedAppIDs.count) selected")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                Divider().frame(height: 16)
+
+                if store.selectedAppIDs.count >= 2 {
+                    Button {
+                        _ = store.createFolderFromSelectedApps()
+                    } label: {
+                        Label("Create Folder", systemImage: "folder.badge.plus")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else {
+                    Button {
+                        _ = store.createFolderFromSelectedApps()
+                    } label: {
+                        Label("New Folder", systemImage: "folder.badge.plus")
+                    }
+                    .disabled(true)
+                }
+
+                if !store.customCategories.isEmpty {
+                    Menu {
+                        ForEach(store.customCategories) { cat in
+                            Button(cat.name) {
+                                store.assignSelectedApps(toCustomCategory: cat.id)
+                            }
+                        }
+                    } label: {
+                        Label("Add to Category", systemImage: "tag")
+                    }
+                    .disabled(store.selectedAppIDs.isEmpty)
+                }
+
+                Button {
+                    store.favoriteSelectedApps()
+                } label: {
+                    Label("Pin Favorites", systemImage: "star")
                 }
                 .disabled(store.selectedAppIDs.isEmpty)
-            }
 
-            Button {
-                store.favoriteSelectedApps()
-            } label: {
-                Label("Pin Favorites", systemImage: "star")
-            }
-            .disabled(store.selectedAppIDs.isEmpty)
+                Button {
+                    store.hideSelectedApps()
+                } label: {
+                    Label("Hide", systemImage: "eye.slash")
+                }
+                .disabled(store.selectedAppIDs.isEmpty)
 
-            Button {
-                store.hideSelectedApps()
-            } label: {
-                Label("Hide", systemImage: "eye.slash")
-            }
-            .disabled(store.selectedAppIDs.isEmpty)
+                Spacer()
 
-            Spacer()
-
-            Button("Done") {
-                store.isEditMode = false
+                Button(store.selectedAppIDs.isEmpty ? "Exit Edit" : "Cancel") {
+                    store.isEditMode = false
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
         }
         .font(.caption.weight(.medium))
         .padding(.horizontal, 14)

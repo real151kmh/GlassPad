@@ -331,6 +331,13 @@ struct AppIconTileView: View, Equatable {
                 .equatable()
                 .scaleEffect(tileScale)
                 .rotationEffect(.degrees(editWiggleDegrees))
+                .animation(
+                    (isEditMode && !style.reduceMotion && editWigglePhase)
+                        ? .easeInOut(duration: editWiggleDuration).repeatForever(autoreverses: true)
+                        : .easeOut(duration: 0.10),
+                    value: editWigglePhase
+                )
+                .animation(.easeOut(duration: 0.10), value: isEditMode)
                 .opacity((isHidden || app.isUnmountedVolume) ? 0.48 : 1.0)
                 .overlay(alignment: .topTrailing) {
                     topRightBadge
@@ -452,6 +459,13 @@ struct AppIconTileView: View, Equatable {
         .onChange(of: isEditMode) { _, active in
             syncEditWiggleAnimation(active: active)
         }
+        .onDisappear {
+            editWigglePhase = false
+        }
+    }
+
+    private var editWiggleDuration: Double {
+        0.135 + Double(abs(app.id.hashValue) % 5) * 0.008
     }
 
     private var editWiggleDegrees: Double {
@@ -461,16 +475,7 @@ struct AppIconTileView: View, Equatable {
     }
 
     private func syncEditWiggleAnimation(active: Bool) {
-        guard active && !style.reduceMotion else {
-            withAnimation(.linear(duration: 0.08)) {
-                editWigglePhase = false
-            }
-            return
-        }
-        let duration = 0.135 + Double(abs(app.id.hashValue) % 5) * 0.008
-        withAnimation(.easeInOut(duration: duration).repeatForever(autoreverses: true)) {
-            editWigglePhase = true
-        }
+        editWigglePhase = active && !style.reduceMotion
     }
 
     private var accessibilityValueText: String {

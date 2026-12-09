@@ -28,12 +28,25 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.2 Highlights"
+        case highlights = "1.3.3 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.3",
+            build: 19,
+            title: "Folders Across Sort Modes, Clear New Folder Flow, Wiggle Fix & Dynamic Folder Icons",
+            channel: .stable,
+            summary: "Fixes New Folder selection ergonomics, stops lingering Edit Mode icon shaking on exit, preserves folders when sorting alphabetically or by usage/recency, and dynamically scales mini-icons inside folders.",
+            changes: [
+                "Made New Folder selection explicit (`isPickingAppsForNewFolder`): shows \"Select 2+ apps for New Folder\" with a primary **Create Folder** button and secondary **Cancel** / **Exit Edit** buttons instead of an ambiguous **Done** button.",
+                "Fixed Edit Mode wiggle animations getting stuck after exiting (`AppIconTileView`): bound `.repeatForever` to explicit value-scoped `.animation` modifiers and `.onDisappear` cleanup so icons settle cleanly to `0°`.",
+                "Preserved manual folders, smart folders, and pinned items across all sort orders (`Custom Order`, `Alphabetical`, `Most Used`, and `Recently Added`) in `GlassPadStore.filteredEntries`.",
+                "Added dynamic `FolderPreviewMetrics` sizing in `FolderTileView` and centered `StaticMiniIconGrid` so folders with 1–2 apps display noticeably larger centered mini-icons than 6–9 app folders."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.2",
             build: 18,
@@ -282,8 +295,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.2"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "18"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.3"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "19"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

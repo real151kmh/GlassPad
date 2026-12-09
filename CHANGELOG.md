@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.3`** | **19** | **Release** | Clear New Folder Flow, Stuck Edit Wiggle Fix, Folders Kept Across Sort Modes & Dynamic Folder Mini-Icons |
 | **`1.3.2`** | **18** | **Release** | Background Trackpad Gesture `CGEventTap` Auto-Recovery & Disabled Zombie-Tap Fix |
 | **`1.3.1`** | **17** | **Release** | `NSGlassEffectView` Rounded Corner Rim Fix, Dynamic DMG Version Backdrop & Spotlight Hygiene |
 | **`1.3.0`** | **16** | **Release** | Low-GPU Rendering Overhaul, Flicker-Free 60 fps Battery Saver, Dynamic Bidirectional Pinch, Classic Z-Order Fix, Split 3/4/5 Close Toggles & F4 Removal |
@@ -28,6 +29,18 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.3] — Build 19
+
+Folder UX, animation cleanup, sort-mode preservation, and dynamic folder preview sizing polish.
+
+### Fixed & Improved
+- **Clear New Folder Selection Flow (`GlassPadStore`, `LauncherRootView`, `LauncherChromeViews`):** Tracks `isPickingAppsForNewFolder`, displays `"Select 2+ apps for New Folder"` with a primary **Create Folder** button and secondary **Cancel** / **Exit Edit** actions instead of a confusing **Done** button.
+- **Fixed Stuck Edit Mode Icon Wiggle (`AppIconTileView`):** Replaced `withAnimation(.repeatForever)` with explicit `.animation(..., value: editWigglePhase)` and `.animation(..., value: isEditMode)` plus `.onDisappear` cleanup so tiles settle to `0°` and stop shaking when exiting Edit Mode.
+- **Preserved Folders Under All Sort Modes (`GlassPadStore`):** Kept manual folders, smart folders, and pinned items visible in **All Apps** when sorting by **Alphabetical**, **Most Used**, or **Recently Added**, sorting them cleanly alongside standalone apps.
+- **Dynamic Folder Mini-Icon Sizing (`FolderTileView`):** Added `FolderPreviewMetrics` and centered `StaticMiniIconGrid` so folders containing 1–2 apps render noticeably larger mini-icons than 6–9 app folders.
 
 ---
 

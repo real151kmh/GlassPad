@@ -434,6 +434,7 @@ struct LauncherRootView: View {
             let catName = store.appsByID[appID]?.category.displayName ?? "New Folder"
             _ = store.createNewFolder(name: catName, appIDs: [appID])
         } else {
+            store.isPickingAppsForNewFolder = true
             store.isEditMode = true
         }
     }

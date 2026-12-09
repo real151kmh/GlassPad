@@ -25,7 +25,7 @@ struct LayoutUndoSnapshot: Equatable, Sendable {
 @MainActor
 @Observable
 final class GlassPadStore {
-    static let currentAppVersion = "1.3.2"
+    static let currentAppVersion = "1.3.3"
 
     // MARK: - Persisted Domain State
     private(set) var allApps: [AppItem] = []
@@ -83,9 +83,11 @@ final class GlassPadStore {
         didSet {
             if !isEditMode {
                 selectedAppIDs.removeAll()
+                isPickingAppsForNewFolder = false
             }
         }
     }
+    var isPickingAppsForNewFolder: Bool = false
     var selectedAppIDs: Set<String> = []
     var isCommandKeyHeld: Bool = false
     var isSettingsWindowOpen: Bool = false
@@ -1444,7 +1446,7 @@ final class GlassPadStore {
             }
         }
 
-        if case .smart(.all) = selectedFilter, preferences.sortOrder == .custom {
+        if case .smart(.all) = selectedFilter {
             var visible: [LauncherEntry] = []
             visible.reserveCapacity(entries.count)
             for entry in entries {
@@ -1473,7 +1475,7 @@ final class GlassPadStore {
                     visible.append(.pinned(pinned))
                 }
             }
-            return visible
+            return sortEntries(visible, order: preferences.sortOrder)
         }
 
         let baseApps: [AppItem]
@@ -1524,6 +1526,69 @@ final class GlassPadStore {
 
         let sortedApps = sortApps(baseApps, order: preferences.sortOrder)
         return sortedApps.map { .app($0.id) }
+    }
+
+    private func sortTitle(for entry: LauncherEntry) -> String {
+        switch entry {
+        case .app(let id):
+            if let app = appsByID[id] { return displayName(for: app) }
+            return id
+        case .folder(let folder):
+            return folder.name
+        case .smartFolder(let smart):
+            return smart.name
+        case .pinned(let pinned):
+            return pinned.title
+        }
+    }
+
+    private func entryLaunchCount(for entry: LauncherEntry) -> Int {
+        switch entry {
+        case .app(let id):
+            return usageStats[id]?.launchCount ?? 0
+        case .folder(let folder):
+            return folder.allNestedAppIDs.reduce(0) { $0 + (usageStats[$1]?.launchCount ?? 0) }
+        case .smartFolder, .pinned:
+            return 0
+        }
+    }
+
+    private func entryAddedDate(for entry: LauncherEntry) -> Date {
+        switch entry {
+        case .app(let id):
+            return appsByID[id]?.addedDate ?? .distantPast
+        case .folder(let folder):
+            return folder.allNestedAppIDs
+                .compactMap { appsByID[$0]?.addedDate }
+                .max() ?? .distantPast
+        case .smartFolder, .pinned:
+            return .distantPast
+        }
+    }
+
+    private func sortEntries(_ list: [LauncherEntry], order: SortOrder) -> [LauncherEntry] {
+        switch order {
+        case .custom:
+            return list
+        case .alphabetical:
+            return list.sorted {
+                sortTitle(for: $0).localizedCaseInsensitiveCompare(sortTitle(for: $1)) == .orderedAscending
+            }
+        case .mostUsed:
+            return list.sorted { lhs, rhs in
+                let lCount = entryLaunchCount(for: lhs)
+                let rCount = entryLaunchCount(for: rhs)
+                if lCount != rCount { return lCount > rCount }
+                return sortTitle(for: lhs).localizedCaseInsensitiveCompare(sortTitle(for: rhs)) == .orderedAscending
+            }
+        case .recentlyAdded:
+            return list.sorted { lhs, rhs in
+                let lDate = entryAddedDate(for: lhs)
+                let rDate = entryAddedDate(for: rhs)
+                if lDate != rDate { return lDate > rDate }
+                return sortTitle(for: lhs).localizedCaseInsensitiveCompare(sortTitle(for: rhs)) == .orderedAscending
+            }
+        }
     }
 
     private func sortApps(_ apps: [AppItem], order: SortOrder) -> [AppItem] {

@@ -184,4 +184,57 @@ final class StoreLayoutTests: XCTestCase {
         store.deleteThemeProfile(id: savedProfile.id)
         XCTAssertFalse(store.themeProfiles.contains(where: { $0.id == savedProfile.id }))
     }
+
+    func testSortingByAllModesPreservesFoldersAndNewFolderSelectionClearsOnExit() throws {
+        let store = makeIsolatedStore()
+        store.reconcileDiscoveredApps(makeSampleApps())
+
+        let folder = try XCTUnwrap(store.createFolder(draggingAppID: "com.app.one", ontoAppID: "com.app.two"))
+        store.renameFolder(folder.id, to: "Beta Folder")
+        store.recordLaunch(appID: "com.app.one")
+        store.recordLaunch(appID: "com.app.one")
+
+        for order in [SortOrder.custom, .alphabetical, .mostUsed, .recentlyAdded] {
+            store.updatePreferences { $0.sortOrder = order }
+            let entries = store.filteredEntries()
+            XCTAssertTrue(
+                entries.contains(where: { $0.folder?.id == folder.id }),
+                "Expected folder to remain visible under sort order \(order.rawValue)"
+            )
+        }
+
+        // Most Used puts Beta Folder (2 launches total) ahead of unlaunched com.app.three
+        store.updatePreferences { $0.sortOrder = .mostUsed }
+        let mostUsed = store.filteredEntries()
+        XCTAssertEqual(mostUsed.first?.folder?.id, folder.id)
+
+        // New Folder selection state clears completely on exit
+        store.isPickingAppsForNewFolder = true
+        store.isEditMode = true
+        store.toggleMultiSelect(appID: "com.app.three")
+        XCTAssertTrue(store.isPickingAppsForNewFolder)
+        XCTAssertFalse(store.selectedAppIDs.isEmpty)
+
+        store.isEditMode = false
+        XCTAssertFalse(store.isPickingAppsForNewFolder)
+        XCTAssertTrue(store.selectedAppIDs.isEmpty)
+
+        // Dynamic folder preview mini-icon sizing: fewer apps -> larger icons
+        let tileSize: CGFloat = 78
+        let m1 = FolderPreviewMetrics.resolve(appCount: 1, preferredStyle: .grid3x3, tileSize: tileSize)
+        let m2 = FolderPreviewMetrics.resolve(appCount: 2, preferredStyle: .grid3x3, tileSize: tileSize)
+        let m4 = FolderPreviewMetrics.resolve(appCount: 4, preferredStyle: .grid3x3, tileSize: tileSize)
+        let m6 = FolderPreviewMetrics.resolve(appCount: 6, preferredStyle: .grid3x3, tileSize: tileSize)
+        let m9 = FolderPreviewMetrics.resolve(appCount: 9, preferredStyle: .grid3x3, tileSize: tileSize)
+
+        XCTAssertEqual(m1.columns, 1)
+        XCTAssertEqual(m2.columns, 2)
+        XCTAssertEqual(m4.columns, 2)
+        XCTAssertEqual(m6.columns, 3)
+        XCTAssertEqual(m9.columns, 3)
+        XCTAssertGreaterThan(m1.miniSize, m2.miniSize)
+        XCTAssertGreaterThan(m2.miniSize, m4.miniSize)
+        XCTAssertGreaterThan(m4.miniSize, m6.miniSize)
+        XCTAssertGreaterThan(m6.miniSize, m9.miniSize)
+    }
 }
