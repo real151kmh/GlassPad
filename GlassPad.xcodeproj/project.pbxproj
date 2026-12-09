@@ -1,0 +1,1010 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		564EECC04A06229C6C0AA0D8 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 938326D2E2D165700650A71D; };
+		7D855875F2D59DCEEBE2DBB0 /* GlassPadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87C82D68F96F4ECB0C2D2F16; };
+		239AD5CB7DA1A03549BAE39B /* AppCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03FC8F41CC2FBBCFB56D13AF; };
+		339F00B3FEF42A298CDD04D6 /* AppItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D6099A7EF06A1450EFD6342; };
+		0DCD91F1640B4512B7063371 /* GestureConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1F84C3FC6B3A3DA4D08146; };
+		8116EDBFBA66D64AA3D2AEEB /* GlassPadPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4ED2D0C9EFA2E9F04777767; };
+		E587F4EB8C89BECC4CB72518 /* GlassPadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE23DB2ADE2EF6AC2223242; };
+		17F149816E7E7FA0DFD77C36 /* LauncherEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68668D4614D90D79869182D9; };
+		AF391BB8745A75074989CD84 /* SpacesAndTombstones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F775429EC169642CFEA7BB9; };
+		848F4D62F4E2F03ADF348EBB /* ThemeAndAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E3DC4F42076A5BAD7F6C3E; };
+		123CFBDE53C34E74798229B9 /* AppDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC3AF851F46123600148D5E1; };
+		8A8644C9277B8B5EDC272CF1 /* AppLauncherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD54038C1DB803B47D7B245; };
+		4642BC44F03962DCD2EBB6F6 /* DockShortcutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5C8D78268C12B407F19371; };
+		15CF4CD0C0DB3E7EA0F76EB8 /* FileSystemMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81104FAD6423CBC7F4FC391; };
+		9DA5D4DC3A3BCEF9C99AE68E /* FuzzySearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90388665B33880408CBC0485; };
+		0648B8B4E91A040CF5E32D4D /* GestureEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5FA5EAF914947DDF1FA7DCF; };
+		5126FC58B45EA68C6BACD5E0 /* GlassPadAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439070E2631919263BB4EBBD; };
+		1A9E30B586649AB48AC906ED /* HotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCEE2D7D4E2148C706089FC; };
+		8E30748816D0EE5F67EF329E /* IconCacheService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5CA97C1D45F01197263DA2E; };
+		242122E0057A71B5B2A97FE6 /* LaunchpadImporterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C30670F6DC4AD95B5AB281; };
+		709399A1C5B84B9017941D11 /* LoginItemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE76FAFB1F840C878E27FE40; };
+		38333B48D226315336194F29 /* MemoryDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F6F151E4528C4D0C91DED7; };
+		7844AEBC6E2F36566B7D4772 /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE960109975AF27F7B07DB; };
+		A3C4EE13BB24E0E085716D35 /* RunningAppsMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F94E9648A0A3D142559336; };
+		73450B6DA261CD9B4255380C /* SystemSearchCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFB87848C801D23C23BE0A34; };
+		595D7DEE1E92A401320456FE /* TouchGestureAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A0B99DC0276C34F9340542; };
+		39A155570D21A2FE8EF90EB2 /* URLSchemeRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD3E6ED8CB4D3D652343BE9; };
+		DBAF0420119A3137410B1DE9 /* GlassPadStore+SmartAndNested.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90187F1FAFBF7494E2D203F8; };
+		8D9CC342D583DF751B4CE8AD /* GlassPadStore+Spaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EC2DF058A9A8EF965E76DA; };
+		057E30FD9B35D03E5A4599E1 /* GlassPadStore+Undo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E031D50B3204DB3BB5080B; };
+		2F62A3F3190E2DC72322AF4B /* GlassPadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8950D7A2E5CF8BF3A58E3278; };
+		1358D6B4B754439905E53243 /* AppGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F18D19290E3D771337ED26; };
+		B3DE77F3996E4A3D3C2BA1F4 /* AppIconTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E43FE6A89D964A672888C41; };
+		C274623376E3B83DD7F23CE5 /* CustomizeAppSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E1BC39AE7D0BB6F0AA9CE2F; };
+		9769C3887899BAAB565EE137 /* DragCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F374A499AED55045260BDC52; };
+		9284003A47473888F9140473 /* FolderOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3185E5EA76E19F966A38F811; };
+		1FDFB5AAE30DC2D58AE79B37 /* FolderTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D349CE7835C6BFD8011004; };
+		E25EBFEDBB8E4EC007490723 /* HotKeyRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE0685FB9FCD71202C84A26; };
+		970E48249C759F3E4C19D32A /* LauncherChromeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62893238589497C6DF0282A9; };
+		F49BEE969DC8E768337A7EED /* LauncherRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588955F765E197A1B2A87662; };
+		A05F818C10603845B4D53A08 /* LiquidGlassModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD106D82AC8E8846D55DF9A8; };
+		69ABAC6209E3DB8FC3EF0EC1 /* ListModeGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0B45DA34DC2BED1BB3F35C; };
+		AD7F790EF5BBF26E5EB179E6 /* OnboardingOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 902CCE3566DA34620F8F0E02; };
+		F88586EC7D43776EAB7BBE5A /* PackageInfoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37BF8ECB523CFEFE238D81E5; };
+		AD6D4A59A24A498369E8298F /* PinItemSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FBDDA0C3EBF0DBB675A4E4; };
+		211E2E017E8385AB96269DC4 /* QuickActionsPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2990EBDA65C12E83A99B55D0; };
+		36C9AF8258CB47946D510D0F /* AdvancedAndAboutTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDF5AB9EA0FC9D30D5E5171; };
+		C7A4CE783578F7C976FFCA71 /* AppearanceSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62EC15B16A190C39872C0802; };
+		BC379459A70F1232B3642918 /* CategoriesSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9006A0A720422D97E1ED161; };
+		D38A8E9F14EC1653D313238F /* GeneralSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F805B69BBE2BE13A03A237; };
+		3CCEAF742013CEDCCB90DDE9 /* GesturesSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E50B4B868068F1BCE8FA37D; };
+		E7AA1AFE4CC29363D1A86ED8 /* HiddenAppsSettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB00C5613416AF54076B148; };
+		6E1881F6C3342A8D181FD7DD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 957B37B88F67222D06113369; };
+		52CE88D08634DC3F8F77D2BC /* SmartFolderEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A65E12AA4A17C53032B86CB; };
+		98871719B56CD5820DF78F27 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 123FFF4C99AB89AA31D56A7E; };
+		F5EF9FFF397341A82DD1FF7B /* LauncherPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D6863CB447AB5E1A6983FE9; };
+		7B1B76B37E960FC91159B472 /* LauncherWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B37366F6B572BF9DA5FB5D0F; };
+		A2C39129B104917BB9371172 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62B78C0F6554789F4787BA28; };
+		CD29B0A8ACC7F90BAEBFCB13 /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33B4C96984CC9CBDEE9EE5E8; };
+		8B11FCC028414F234427D1BE /* WindowLevelCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80A9FE21191BA1AA066F8C33; };
+		821BF0FBB3A16F40EDA063BD /* AppDiscoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17136F62A20B99D8970D1DBA; };
+		501FB6E59C43AC2B9EC0A014 /* CategoryMappingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10B592A2E850D8FC519AB6D2; };
+		CFDA6AA518BC346224F2948F /* FuzzySearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53120E6F480285B263DDDF13; };
+		440DB13622BCDCF67E76AAC2 /* GestureEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 423565FEC3267531DE11444A; };
+		BDB381CA2AC3DE471C718E85 /* LaunchpadImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146A7A776A7C1D636A0B990E; };
+		5A279EE8A31266CF35318204 /* PersistenceAndSecurityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D190F76AE5E9C26E0BA71E5; };
+		DB22C0C3E2C7B9B19D0DE5A0 /* SmartAndNestedFolderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3D481D86B7673E81523CE7A; };
+		5A5A678B31A77E73C1DFFF66 /* StoreLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49AF418C9526FFC3C0FC56AC; };
+		EDFF23C43B788A4F818AAA67 /* TombstoneAndUndoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3296EA43F77AFDEE934FB398; };
+		7C1FDB35A4DAE4F717F98227 /* URLSchemeAndSpacesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA886DCF7CA1AFB2E22131B8; };
+		0A7F371A867524A3EBA8EDEE /* WindowZOrderAndPagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470245ED625A4D8FE62DECC7; };
+		82F01AC7C8285D226D8CC9A9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 34C2C8D1A69C13842A81D2BE; };
+		06ADA42AE6230D129B6282DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 34C2C8D1A69C13842A81D2BE; };
+		7B8E39834D1AAF57D832064A /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8529A4FADF915A631E3215D; };
+		AF678E3C402E85FDDC04E077 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FDB354EB910EF0189DA7221B; };
+		7FF6A1A7342ABF26E7801619 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C8B5D620A53EBAC46BECAA04; };
+		24D50E5CE4830F527B8EB494 /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A966409A272F21E7F7070D31; };
+		538B895B00D7CA7ED72A232A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 284FB73D3C735CBADB033F6B; };
+		4CB5A66E92F42FF36EA7F4A4 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B58148A3AE1C2F6A53CDA7A8; };
+		9709BF71736FB6FB95044F90 /* CoreServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3F08B1C73FCEF3085BC7D61D; };
+		782E0B2818A644FCAF383693 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C4354E953964205F4358EEE; };
+		EE188098D420246A5EF6D37B /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BD63D778F67D4D893A275E87; };
+		37B607D95C1B5D556C482481 /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB5C6F2875EDDCF9F455A928; };
+		C5DDBBA1E7FDF2BFB74DFF83 /* GlassPad Launcher.app in Embed Dock Launcher Shortcut */ = {isa = PBXBuildFile; fileRef = 835B9DBD39F6B29DAA61F512; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4032026FBAC55E3DA07CD153 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7F5BC971C29DCF0AA894BF5C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 246908BB2B9DB26FE54AE7F7;
+			remoteInfo = GlassPadLauncher;
+		};
+		08ADAE01D5D578D8697623CB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7F5BC971C29DCF0AA894BF5C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C1A03C42E3A720A5B3F26E8D;
+			remoteInfo = GlassPad;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D7668E79E3D3AB7D769B314F /* Embed Dock Launcher Shortcut */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Library;
+			dstSubfolderSpec = 1;
+			files = (
+				C5DDBBA1E7FDF2BFB74DFF83 /* GlassPad Launcher.app in Embed Dock Launcher Shortcut */,
+			);
+			name = "Embed Dock Launcher Shortcut";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B05A111638B25043BFA60467 /* GlassPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		835B9DBD39F6B29DAA61F512 /* GlassPad Launcher.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "GlassPad Launcher.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		17D5FE4C6F4AAEFA604489C5 /* GlassPadTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassPadTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		938326D2E2D165700650A71D /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		87C82D68F96F4ECB0C2D2F16 /* GlassPadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassPadApp.swift; path = GlassPadApp.swift; sourceTree = "<group>"; };
+		03FC8F41CC2FBBCFB56D13AF /* AppCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppCategory.swift; path = AppCategory.swift; sourceTree = "<group>"; };
+		6D6099A7EF06A1450EFD6342 /* AppItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppItem.swift; path = AppItem.swift; sourceTree = "<group>"; };
+		0C1F84C3FC6B3A3DA4D08146 /* GestureConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GestureConfiguration.swift; path = GestureConfiguration.swift; sourceTree = "<group>"; };
+		E4ED2D0C9EFA2E9F04777767 /* GlassPadPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassPadPreferences.swift; path = GlassPadPreferences.swift; sourceTree = "<group>"; };
+		BAE23DB2ADE2EF6AC2223242 /* GlassPadState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassPadState.swift; path = GlassPadState.swift; sourceTree = "<group>"; };
+		68668D4614D90D79869182D9 /* LauncherEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LauncherEntry.swift; path = LauncherEntry.swift; sourceTree = "<group>"; };
+		2F775429EC169642CFEA7BB9 /* SpacesAndTombstones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpacesAndTombstones.swift; path = SpacesAndTombstones.swift; sourceTree = "<group>"; };
+		85E3DC4F42076A5BAD7F6C3E /* ThemeAndAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ThemeAndAppearance.swift; path = ThemeAndAppearance.swift; sourceTree = "<group>"; };
+		CC3AF851F46123600148D5E1 /* AppDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDiscoveryService.swift; path = AppDiscoveryService.swift; sourceTree = "<group>"; };
+		7BD54038C1DB803B47D7B245 /* AppLauncherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppLauncherService.swift; path = AppLauncherService.swift; sourceTree = "<group>"; };
+		7D5C8D78268C12B407F19371 /* DockShortcutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DockShortcutManager.swift; path = DockShortcutManager.swift; sourceTree = "<group>"; };
+		A81104FAD6423CBC7F4FC391 /* FileSystemMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FileSystemMonitor.swift; path = FileSystemMonitor.swift; sourceTree = "<group>"; };
+		90388665B33880408CBC0485 /* FuzzySearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FuzzySearchEngine.swift; path = FuzzySearchEngine.swift; sourceTree = "<group>"; };
+		A5FA5EAF914947DDF1FA7DCF /* GestureEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GestureEngine.swift; path = GestureEngine.swift; sourceTree = "<group>"; };
+		439070E2631919263BB4EBBD /* GlassPadAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassPadAppIntents.swift; path = GlassPadAppIntents.swift; sourceTree = "<group>"; };
+		8CCEE2D7D4E2148C706089FC /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HotKeyManager.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
+		F5CA97C1D45F01197263DA2E /* IconCacheService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IconCacheService.swift; path = IconCacheService.swift; sourceTree = "<group>"; };
+		C6C30670F6DC4AD95B5AB281 /* LaunchpadImporterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LaunchpadImporterService.swift; path = LaunchpadImporterService.swift; sourceTree = "<group>"; };
+		AE76FAFB1F840C878E27FE40 /* LoginItemManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LoginItemManager.swift; path = LoginItemManager.swift; sourceTree = "<group>"; };
+		D3F6F151E4528C4D0C91DED7 /* MemoryDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MemoryDiagnostics.swift; path = MemoryDiagnostics.swift; sourceTree = "<group>"; };
+		D1FE960109975AF27F7B07DB /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersistenceService.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
+		97F94E9648A0A3D142559336 /* RunningAppsMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RunningAppsMonitor.swift; path = RunningAppsMonitor.swift; sourceTree = "<group>"; };
+		BFB87848C801D23C23BE0A34 /* SystemSearchCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SystemSearchCatalog.swift; path = SystemSearchCatalog.swift; sourceTree = "<group>"; };
+		11A0B99DC0276C34F9340542 /* TouchGestureAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TouchGestureAnalyzer.swift; path = TouchGestureAnalyzer.swift; sourceTree = "<group>"; };
+		EFD3E6ED8CB4D3D652343BE9 /* URLSchemeRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = URLSchemeRouter.swift; path = URLSchemeRouter.swift; sourceTree = "<group>"; };
+		90187F1FAFBF7494E2D203F8 /* GlassPadStore+SmartAndNested.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GlassPadStore+SmartAndNested.swift"; path = "GlassPadStore+SmartAndNested.swift"; sourceTree = "<group>"; };
+		B1EC2DF058A9A8EF965E76DA /* GlassPadStore+Spaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GlassPadStore+Spaces.swift"; path = "GlassPadStore+Spaces.swift"; sourceTree = "<group>"; };
+		07E031D50B3204DB3BB5080B /* GlassPadStore+Undo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GlassPadStore+Undo.swift"; path = "GlassPadStore+Undo.swift"; sourceTree = "<group>"; };
+		8950D7A2E5CF8BF3A58E3278 /* GlassPadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlassPadStore.swift; path = GlassPadStore.swift; sourceTree = "<group>"; };
+		A6F18D19290E3D771337ED26 /* AppGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppGridView.swift; path = AppGridView.swift; sourceTree = "<group>"; };
+		5E43FE6A89D964A672888C41 /* AppIconTileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppIconTileView.swift; path = AppIconTileView.swift; sourceTree = "<group>"; };
+		6E1BC39AE7D0BB6F0AA9CE2F /* CustomizeAppSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CustomizeAppSheet.swift; path = CustomizeAppSheet.swift; sourceTree = "<group>"; };
+		F374A499AED55045260BDC52 /* DragCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DragCoordinator.swift; path = DragCoordinator.swift; sourceTree = "<group>"; };
+		3185E5EA76E19F966A38F811 /* FolderOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FolderOverlayView.swift; path = FolderOverlayView.swift; sourceTree = "<group>"; };
+		A6D349CE7835C6BFD8011004 /* FolderTileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FolderTileView.swift; path = FolderTileView.swift; sourceTree = "<group>"; };
+		FBE0685FB9FCD71202C84A26 /* HotKeyRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HotKeyRecorderView.swift; path = HotKeyRecorderView.swift; sourceTree = "<group>"; };
+		62893238589497C6DF0282A9 /* LauncherChromeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LauncherChromeViews.swift; path = LauncherChromeViews.swift; sourceTree = "<group>"; };
+		588955F765E197A1B2A87662 /* LauncherRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LauncherRootView.swift; path = LauncherRootView.swift; sourceTree = "<group>"; };
+		AD106D82AC8E8846D55DF9A8 /* LiquidGlassModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiquidGlassModifiers.swift; path = LiquidGlassModifiers.swift; sourceTree = "<group>"; };
+		8F0B45DA34DC2BED1BB3F35C /* ListModeGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ListModeGridView.swift; path = ListModeGridView.swift; sourceTree = "<group>"; };
+		902CCE3566DA34620F8F0E02 /* OnboardingOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnboardingOverlayView.swift; path = OnboardingOverlayView.swift; sourceTree = "<group>"; };
+		37BF8ECB523CFEFE238D81E5 /* PackageInfoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PackageInfoSheet.swift; path = PackageInfoSheet.swift; sourceTree = "<group>"; };
+		D0FBDDA0C3EBF0DBB675A4E4 /* PinItemSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PinItemSheet.swift; path = PinItemSheet.swift; sourceTree = "<group>"; };
+		2990EBDA65C12E83A99B55D0 /* QuickActionsPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QuickActionsPopover.swift; path = QuickActionsPopover.swift; sourceTree = "<group>"; };
+		4FDF5AB9EA0FC9D30D5E5171 /* AdvancedAndAboutTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdvancedAndAboutTabs.swift; path = AdvancedAndAboutTabs.swift; sourceTree = "<group>"; };
+		62EC15B16A190C39872C0802 /* AppearanceSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppearanceSettingsTab.swift; path = AppearanceSettingsTab.swift; sourceTree = "<group>"; };
+		B9006A0A720422D97E1ED161 /* CategoriesSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CategoriesSettingsTab.swift; path = CategoriesSettingsTab.swift; sourceTree = "<group>"; };
+		51F805B69BBE2BE13A03A237 /* GeneralSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeneralSettingsTab.swift; path = GeneralSettingsTab.swift; sourceTree = "<group>"; };
+		5E50B4B868068F1BCE8FA37D /* GesturesSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GesturesSettingsTab.swift; path = GesturesSettingsTab.swift; sourceTree = "<group>"; };
+		6EB00C5613416AF54076B148 /* HiddenAppsSettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HiddenAppsSettingsTab.swift; path = HiddenAppsSettingsTab.swift; sourceTree = "<group>"; };
+		957B37B88F67222D06113369 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		0A65E12AA4A17C53032B86CB /* SmartFolderEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmartFolderEditorSheet.swift; path = SmartFolderEditorSheet.swift; sourceTree = "<group>"; };
+		123FFF4C99AB89AA31D56A7E /* WhatsNewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WhatsNewSheet.swift; path = WhatsNewSheet.swift; sourceTree = "<group>"; };
+		8D6863CB447AB5E1A6983FE9 /* LauncherPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LauncherPanel.swift; path = LauncherPanel.swift; sourceTree = "<group>"; };
+		B37366F6B572BF9DA5FB5D0F /* LauncherWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LauncherWindowController.swift; path = LauncherWindowController.swift; sourceTree = "<group>"; };
+		62B78C0F6554789F4787BA28 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsWindowController.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		33B4C96984CC9CBDEE9EE5E8 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StatusBarController.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
+		80A9FE21191BA1AA066F8C33 /* WindowLevelCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowLevelCoordinator.swift; path = WindowLevelCoordinator.swift; sourceTree = "<group>"; };
+		17136F62A20B99D8970D1DBA /* AppDiscoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDiscoveryTests.swift; path = AppDiscoveryTests.swift; sourceTree = "<group>"; };
+		10B592A2E850D8FC519AB6D2 /* CategoryMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CategoryMappingTests.swift; path = CategoryMappingTests.swift; sourceTree = "<group>"; };
+		53120E6F480285B263DDDF13 /* FuzzySearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FuzzySearchTests.swift; path = FuzzySearchTests.swift; sourceTree = "<group>"; };
+		423565FEC3267531DE11444A /* GestureEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GestureEngineTests.swift; path = GestureEngineTests.swift; sourceTree = "<group>"; };
+		146A7A776A7C1D636A0B990E /* LaunchpadImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LaunchpadImporterTests.swift; path = LaunchpadImporterTests.swift; sourceTree = "<group>"; };
+		8D190F76AE5E9C26E0BA71E5 /* PersistenceAndSecurityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersistenceAndSecurityTests.swift; path = PersistenceAndSecurityTests.swift; sourceTree = "<group>"; };
+		B3D481D86B7673E81523CE7A /* SmartAndNestedFolderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmartAndNestedFolderTests.swift; path = SmartAndNestedFolderTests.swift; sourceTree = "<group>"; };
+		49AF418C9526FFC3C0FC56AC /* StoreLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StoreLayoutTests.swift; path = StoreLayoutTests.swift; sourceTree = "<group>"; };
+		3296EA43F77AFDEE934FB398 /* TombstoneAndUndoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TombstoneAndUndoTests.swift; path = TombstoneAndUndoTests.swift; sourceTree = "<group>"; };
+		AA886DCF7CA1AFB2E22131B8 /* URLSchemeAndSpacesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = URLSchemeAndSpacesTests.swift; path = URLSchemeAndSpacesTests.swift; sourceTree = "<group>"; };
+		470245ED625A4D8FE62DECC7 /* WindowZOrderAndPagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WindowZOrderAndPagingTests.swift; path = WindowZOrderAndPagingTests.swift; sourceTree = "<group>"; };
+		34C2C8D1A69C13842A81D2BE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
+		B8529A4FADF915A631E3215D /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = main.swift; path = main.swift; sourceTree = "<group>"; };
+		AE9DF22C15F271573AC4042C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
+		72D70F46E433C4769B9CB559 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
+		2D982836656B628E9F5EA571 /* GlassPad.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = GlassPad.entitlements; path = GlassPad.entitlements; sourceTree = "<group>"; };
+		FDB354EB910EF0189DA7221B /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+		C8B5D620A53EBAC46BECAA04 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		A966409A272F21E7F7070D31 /* ApplicationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ApplicationServices.framework; path = System/Library/Frameworks/ApplicationServices.framework; sourceTree = SDKROOT; };
+		284FB73D3C735CBADB033F6B /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		B58148A3AE1C2F6A53CDA7A8 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		3F08B1C73FCEF3085BC7D61D /* CoreServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreServices.framework; path = System/Library/Frameworks/CoreServices.framework; sourceTree = SDKROOT; };
+		3C4354E953964205F4358EEE /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
+		BD63D778F67D4D893A275E87 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
+		EB5C6F2875EDDCF9F455A928 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D7E76154A68381C9D4C9B610 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF678E3C402E85FDDC04E077 /* AppIntents.framework in Frameworks */,
+				7FF6A1A7342ABF26E7801619 /* AppKit.framework in Frameworks */,
+				24D50E5CE4830F527B8EB494 /* ApplicationServices.framework in Frameworks */,
+				538B895B00D7CA7ED72A232A /* SwiftUI.framework in Frameworks */,
+				4CB5A66E92F42FF36EA7F4A4 /* Carbon.framework in Frameworks */,
+				9709BF71736FB6FB95044F90 /* CoreServices.framework in Frameworks */,
+				782E0B2818A644FCAF383693 /* IOKit.framework in Frameworks */,
+				EE188098D420246A5EF6D37B /* ServiceManagement.framework in Frameworks */,
+				37B607D95C1B5D556C482481 /* UniformTypeIdentifiers.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0EB5B5D4F46812F662371F7C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C9104484846F870795905482 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		171D6C198AE40ED4A040BB61 /* MainGroup */ = {
+			isa = PBXGroup;
+			children = (
+				0CF34399D5C02A08A6BFA4D1 /* GlassPad */,
+				47ADAC0B882A9E8C56070C0A /* GlassPadShortcut */,
+				7CA92FD8830FC89566D9EABE /* GlassPadTests */,
+				52308DF7C5083D9D6B58F8F4 /* Frameworks */,
+				27376E0C7D98A85EF39644D5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		27376E0C7D98A85EF39644D5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B05A111638B25043BFA60467 /* GlassPad.app */,
+				835B9DBD39F6B29DAA61F512 /* GlassPad Launcher.app */,
+				17D5FE4C6F4AAEFA604489C5 /* GlassPadTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		52308DF7C5083D9D6B58F8F4 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				FDB354EB910EF0189DA7221B /* AppIntents.framework */,
+				C8B5D620A53EBAC46BECAA04 /* AppKit.framework */,
+				A966409A272F21E7F7070D31 /* ApplicationServices.framework */,
+				284FB73D3C735CBADB033F6B /* SwiftUI.framework */,
+				B58148A3AE1C2F6A53CDA7A8 /* Carbon.framework */,
+				3F08B1C73FCEF3085BC7D61D /* CoreServices.framework */,
+				3C4354E953964205F4358EEE /* IOKit.framework */,
+				BD63D778F67D4D893A275E87 /* ServiceManagement.framework */,
+				EB5C6F2875EDDCF9F455A928 /* UniformTypeIdentifiers.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		0CF34399D5C02A08A6BFA4D1 /* GlassPad */ = {
+			isa = PBXGroup;
+			children = (
+				A47809510597248F0ECB281F /* Sources */,
+				4ADBF6B00C0A9A5F6244A72F /* Resources */,
+			);
+			name = GlassPad;
+			path = GlassPad;
+			sourceTree = "<group>";
+		};
+		A47809510597248F0ECB281F /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				CB8EBAF2363D5E15EE613305 /* App */,
+				2630C2C791F8DB127DBBA268 /* Models */,
+				3AB6F1DD1B211F67F71A3934 /* Services */,
+				9570F5A734C151F7D370F47F /* State */,
+				9861695BEFEB7772F597D076 /* UI */,
+				3F77277FB832EA453B9257E2 /* Windowing */,
+			);
+			name = Sources;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		4ADBF6B00C0A9A5F6244A72F /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				34C2C8D1A69C13842A81D2BE /* Assets.xcassets */,
+				72D70F46E433C4769B9CB559 /* Info.plist */,
+				2D982836656B628E9F5EA571 /* GlassPad.entitlements */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		47ADAC0B882A9E8C56070C0A /* GlassPadShortcut */ = {
+			isa = PBXGroup;
+			children = (
+				B8529A4FADF915A631E3215D /* main.swift */,
+				AE9DF22C15F271573AC4042C /* Info.plist */,
+			);
+			name = GlassPadShortcut;
+			path = GlassPadShortcut;
+			sourceTree = "<group>";
+		};
+		7CA92FD8830FC89566D9EABE /* GlassPadTests */ = {
+			isa = PBXGroup;
+			children = (
+				17136F62A20B99D8970D1DBA /* AppDiscoveryTests.swift */,
+				10B592A2E850D8FC519AB6D2 /* CategoryMappingTests.swift */,
+				53120E6F480285B263DDDF13 /* FuzzySearchTests.swift */,
+				423565FEC3267531DE11444A /* GestureEngineTests.swift */,
+				146A7A776A7C1D636A0B990E /* LaunchpadImporterTests.swift */,
+				8D190F76AE5E9C26E0BA71E5 /* PersistenceAndSecurityTests.swift */,
+				B3D481D86B7673E81523CE7A /* SmartAndNestedFolderTests.swift */,
+				49AF418C9526FFC3C0FC56AC /* StoreLayoutTests.swift */,
+				3296EA43F77AFDEE934FB398 /* TombstoneAndUndoTests.swift */,
+				AA886DCF7CA1AFB2E22131B8 /* URLSchemeAndSpacesTests.swift */,
+				470245ED625A4D8FE62DECC7 /* WindowZOrderAndPagingTests.swift */,
+			);
+			name = GlassPadTests;
+			path = GlassPadTests;
+			sourceTree = "<group>";
+		};
+		CB8EBAF2363D5E15EE613305 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				938326D2E2D165700650A71D /* AppDelegate.swift */,
+				87C82D68F96F4ECB0C2D2F16 /* GlassPadApp.swift */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		2630C2C791F8DB127DBBA268 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				03FC8F41CC2FBBCFB56D13AF /* AppCategory.swift */,
+				6D6099A7EF06A1450EFD6342 /* AppItem.swift */,
+				0C1F84C3FC6B3A3DA4D08146 /* GestureConfiguration.swift */,
+				E4ED2D0C9EFA2E9F04777767 /* GlassPadPreferences.swift */,
+				BAE23DB2ADE2EF6AC2223242 /* GlassPadState.swift */,
+				68668D4614D90D79869182D9 /* LauncherEntry.swift */,
+				2F775429EC169642CFEA7BB9 /* SpacesAndTombstones.swift */,
+				85E3DC4F42076A5BAD7F6C3E /* ThemeAndAppearance.swift */,
+			);
+			name = Models;
+			path = Models;
+			sourceTree = "<group>";
+		};
+		3AB6F1DD1B211F67F71A3934 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				CC3AF851F46123600148D5E1 /* AppDiscoveryService.swift */,
+				7BD54038C1DB803B47D7B245 /* AppLauncherService.swift */,
+				7D5C8D78268C12B407F19371 /* DockShortcutManager.swift */,
+				A81104FAD6423CBC7F4FC391 /* FileSystemMonitor.swift */,
+				90388665B33880408CBC0485 /* FuzzySearchEngine.swift */,
+				A5FA5EAF914947DDF1FA7DCF /* GestureEngine.swift */,
+				439070E2631919263BB4EBBD /* GlassPadAppIntents.swift */,
+				8CCEE2D7D4E2148C706089FC /* HotKeyManager.swift */,
+				F5CA97C1D45F01197263DA2E /* IconCacheService.swift */,
+				C6C30670F6DC4AD95B5AB281 /* LaunchpadImporterService.swift */,
+				AE76FAFB1F840C878E27FE40 /* LoginItemManager.swift */,
+				D3F6F151E4528C4D0C91DED7 /* MemoryDiagnostics.swift */,
+				D1FE960109975AF27F7B07DB /* PersistenceService.swift */,
+				97F94E9648A0A3D142559336 /* RunningAppsMonitor.swift */,
+				BFB87848C801D23C23BE0A34 /* SystemSearchCatalog.swift */,
+				11A0B99DC0276C34F9340542 /* TouchGestureAnalyzer.swift */,
+				EFD3E6ED8CB4D3D652343BE9 /* URLSchemeRouter.swift */,
+			);
+			name = Services;
+			path = Services;
+			sourceTree = "<group>";
+		};
+		9570F5A734C151F7D370F47F /* State */ = {
+			isa = PBXGroup;
+			children = (
+				90187F1FAFBF7494E2D203F8 /* GlassPadStore+SmartAndNested.swift */,
+				B1EC2DF058A9A8EF965E76DA /* GlassPadStore+Spaces.swift */,
+				07E031D50B3204DB3BB5080B /* GlassPadStore+Undo.swift */,
+				8950D7A2E5CF8BF3A58E3278 /* GlassPadStore.swift */,
+			);
+			name = State;
+			path = State;
+			sourceTree = "<group>";
+		};
+		9861695BEFEB7772F597D076 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				A6F18D19290E3D771337ED26 /* AppGridView.swift */,
+				5E43FE6A89D964A672888C41 /* AppIconTileView.swift */,
+				6E1BC39AE7D0BB6F0AA9CE2F /* CustomizeAppSheet.swift */,
+				F374A499AED55045260BDC52 /* DragCoordinator.swift */,
+				3185E5EA76E19F966A38F811 /* FolderOverlayView.swift */,
+				A6D349CE7835C6BFD8011004 /* FolderTileView.swift */,
+				FBE0685FB9FCD71202C84A26 /* HotKeyRecorderView.swift */,
+				62893238589497C6DF0282A9 /* LauncherChromeViews.swift */,
+				588955F765E197A1B2A87662 /* LauncherRootView.swift */,
+				AD106D82AC8E8846D55DF9A8 /* LiquidGlassModifiers.swift */,
+				8F0B45DA34DC2BED1BB3F35C /* ListModeGridView.swift */,
+				902CCE3566DA34620F8F0E02 /* OnboardingOverlayView.swift */,
+				37BF8ECB523CFEFE238D81E5 /* PackageInfoSheet.swift */,
+				D0FBDDA0C3EBF0DBB675A4E4 /* PinItemSheet.swift */,
+				2990EBDA65C12E83A99B55D0 /* QuickActionsPopover.swift */,
+				3143D68D5EA8412672077BE0 /* Settings */,
+				0A65E12AA4A17C53032B86CB /* SmartFolderEditorSheet.swift */,
+				123FFF4C99AB89AA31D56A7E /* WhatsNewSheet.swift */,
+			);
+			name = UI;
+			path = UI;
+			sourceTree = "<group>";
+		};
+		3143D68D5EA8412672077BE0 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				4FDF5AB9EA0FC9D30D5E5171 /* AdvancedAndAboutTabs.swift */,
+				62EC15B16A190C39872C0802 /* AppearanceSettingsTab.swift */,
+				B9006A0A720422D97E1ED161 /* CategoriesSettingsTab.swift */,
+				51F805B69BBE2BE13A03A237 /* GeneralSettingsTab.swift */,
+				5E50B4B868068F1BCE8FA37D /* GesturesSettingsTab.swift */,
+				6EB00C5613416AF54076B148 /* HiddenAppsSettingsTab.swift */,
+				957B37B88F67222D06113369 /* SettingsView.swift */,
+			);
+			name = Settings;
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		3F77277FB832EA453B9257E2 /* Windowing */ = {
+			isa = PBXGroup;
+			children = (
+				8D6863CB447AB5E1A6983FE9 /* LauncherPanel.swift */,
+				B37366F6B572BF9DA5FB5D0F /* LauncherWindowController.swift */,
+				62B78C0F6554789F4787BA28 /* SettingsWindowController.swift */,
+				33B4C96984CC9CBDEE9EE5E8 /* StatusBarController.swift */,
+				80A9FE21191BA1AA066F8C33 /* WindowLevelCoordinator.swift */,
+			);
+			name = Windowing;
+			path = Windowing;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C1A03C42E3A720A5B3F26E8D /* GlassPad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DCCAEFCB7C0798DFEBF1FFAD /* Build configuration list for PBXNativeTarget "GlassPad" */;
+			buildPhases = (
+				F782BD449597139D296EF550 /* Sources */,
+				D7E76154A68381C9D4C9B610 /* Frameworks */,
+				0D2EAA6C4B74AD37A644382D /* Resources */,
+				D7668E79E3D3AB7D769B314F /* Embed Dock Launcher Shortcut */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7AEE134B6EA0550F38166F40 /* PBXTargetDependency */,
+			);
+			name = GlassPad;
+			productName = GlassPad;
+			productReference = B05A111638B25043BFA60467 /* GlassPad.app */;
+			productType = "com.apple.product-type.application";
+		};
+		246908BB2B9DB26FE54AE7F7 /* GlassPadLauncher */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D1519C5E11731B4A0DE99E93 /* Build configuration list for PBXNativeTarget "GlassPadLauncher" */;
+			buildPhases = (
+				7A42782F807466C368276F0A /* Sources */,
+				C9104484846F870795905482 /* Frameworks */,
+				7D81890C088F8E066B956C0B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassPadLauncher;
+			productName = "GlassPad Launcher";
+			productReference = 835B9DBD39F6B29DAA61F512 /* GlassPad Launcher.app */;
+			productType = "com.apple.product-type.application";
+		};
+		43CC143C94700C7A86DE7059 /* GlassPadTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A8B093BE7D5DBC434D6F722E /* Build configuration list for PBXNativeTarget "GlassPadTests" */;
+			buildPhases = (
+				5F0B78B519E2AE0380A10F9F /* Sources */,
+				0EB5B5D4F46812F662371F7C /* Frameworks */,
+				0952868F94E7633A80E18252 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A18531EB884430FB88A8ED73 /* PBXTargetDependency */,
+			);
+			name = GlassPadTests;
+			productName = GlassPadTests;
+			productReference = 17D5FE4C6F4AAEFA604489C5 /* GlassPadTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7F5BC971C29DCF0AA894BF5C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					C1A03C42E3A720A5B3F26E8D = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					246908BB2B9DB26FE54AE7F7 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					43CC143C94700C7A86DE7059 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = C1A03C42E3A720A5B3F26E8D;
+					};
+				};
+			};
+			buildConfigurationList = 1B9DAA1375A387B9D21031EF /* Build configuration list for PBXProject "GlassPad" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 171D6C198AE40ED4A040BB61;
+			productRefGroup = 27376E0C7D98A85EF39644D5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C1A03C42E3A720A5B3F26E8D /* GlassPad */,
+				246908BB2B9DB26FE54AE7F7 /* GlassPadLauncher */,
+				43CC143C94700C7A86DE7059 /* GlassPadTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0D2EAA6C4B74AD37A644382D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				82F01AC7C8285D226D8CC9A9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D81890C088F8E066B956C0B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				06ADA42AE6230D129B6282DC /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0952868F94E7633A80E18252 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F782BD449597139D296EF550 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				564EECC04A06229C6C0AA0D8 /* AppDelegate.swift in Sources */,
+				7D855875F2D59DCEEBE2DBB0 /* GlassPadApp.swift in Sources */,
+				239AD5CB7DA1A03549BAE39B /* AppCategory.swift in Sources */,
+				339F00B3FEF42A298CDD04D6 /* AppItem.swift in Sources */,
+				0DCD91F1640B4512B7063371 /* GestureConfiguration.swift in Sources */,
+				8116EDBFBA66D64AA3D2AEEB /* GlassPadPreferences.swift in Sources */,
+				E587F4EB8C89BECC4CB72518 /* GlassPadState.swift in Sources */,
+				17F149816E7E7FA0DFD77C36 /* LauncherEntry.swift in Sources */,
+				AF391BB8745A75074989CD84 /* SpacesAndTombstones.swift in Sources */,
+				848F4D62F4E2F03ADF348EBB /* ThemeAndAppearance.swift in Sources */,
+				123CFBDE53C34E74798229B9 /* AppDiscoveryService.swift in Sources */,
+				8A8644C9277B8B5EDC272CF1 /* AppLauncherService.swift in Sources */,
+				4642BC44F03962DCD2EBB6F6 /* DockShortcutManager.swift in Sources */,
+				15CF4CD0C0DB3E7EA0F76EB8 /* FileSystemMonitor.swift in Sources */,
+				9DA5D4DC3A3BCEF9C99AE68E /* FuzzySearchEngine.swift in Sources */,
+				0648B8B4E91A040CF5E32D4D /* GestureEngine.swift in Sources */,
+				5126FC58B45EA68C6BACD5E0 /* GlassPadAppIntents.swift in Sources */,
+				1A9E30B586649AB48AC906ED /* HotKeyManager.swift in Sources */,
+				8E30748816D0EE5F67EF329E /* IconCacheService.swift in Sources */,
+				242122E0057A71B5B2A97FE6 /* LaunchpadImporterService.swift in Sources */,
+				709399A1C5B84B9017941D11 /* LoginItemManager.swift in Sources */,
+				38333B48D226315336194F29 /* MemoryDiagnostics.swift in Sources */,
+				7844AEBC6E2F36566B7D4772 /* PersistenceService.swift in Sources */,
+				A3C4EE13BB24E0E085716D35 /* RunningAppsMonitor.swift in Sources */,
+				73450B6DA261CD9B4255380C /* SystemSearchCatalog.swift in Sources */,
+				595D7DEE1E92A401320456FE /* TouchGestureAnalyzer.swift in Sources */,
+				39A155570D21A2FE8EF90EB2 /* URLSchemeRouter.swift in Sources */,
+				DBAF0420119A3137410B1DE9 /* GlassPadStore+SmartAndNested.swift in Sources */,
+				8D9CC342D583DF751B4CE8AD /* GlassPadStore+Spaces.swift in Sources */,
+				057E30FD9B35D03E5A4599E1 /* GlassPadStore+Undo.swift in Sources */,
+				2F62A3F3190E2DC72322AF4B /* GlassPadStore.swift in Sources */,
+				1358D6B4B754439905E53243 /* AppGridView.swift in Sources */,
+				B3DE77F3996E4A3D3C2BA1F4 /* AppIconTileView.swift in Sources */,
+				C274623376E3B83DD7F23CE5 /* CustomizeAppSheet.swift in Sources */,
+				9769C3887899BAAB565EE137 /* DragCoordinator.swift in Sources */,
+				9284003A47473888F9140473 /* FolderOverlayView.swift in Sources */,
+				1FDFB5AAE30DC2D58AE79B37 /* FolderTileView.swift in Sources */,
+				E25EBFEDBB8E4EC007490723 /* HotKeyRecorderView.swift in Sources */,
+				970E48249C759F3E4C19D32A /* LauncherChromeViews.swift in Sources */,
+				F49BEE969DC8E768337A7EED /* LauncherRootView.swift in Sources */,
+				A05F818C10603845B4D53A08 /* LiquidGlassModifiers.swift in Sources */,
+				69ABAC6209E3DB8FC3EF0EC1 /* ListModeGridView.swift in Sources */,
+				AD7F790EF5BBF26E5EB179E6 /* OnboardingOverlayView.swift in Sources */,
+				F88586EC7D43776EAB7BBE5A /* PackageInfoSheet.swift in Sources */,
+				AD6D4A59A24A498369E8298F /* PinItemSheet.swift in Sources */,
+				211E2E017E8385AB96269DC4 /* QuickActionsPopover.swift in Sources */,
+				36C9AF8258CB47946D510D0F /* AdvancedAndAboutTabs.swift in Sources */,
+				C7A4CE783578F7C976FFCA71 /* AppearanceSettingsTab.swift in Sources */,
+				BC379459A70F1232B3642918 /* CategoriesSettingsTab.swift in Sources */,
+				D38A8E9F14EC1653D313238F /* GeneralSettingsTab.swift in Sources */,
+				3CCEAF742013CEDCCB90DDE9 /* GesturesSettingsTab.swift in Sources */,
+				E7AA1AFE4CC29363D1A86ED8 /* HiddenAppsSettingsTab.swift in Sources */,
+				6E1881F6C3342A8D181FD7DD /* SettingsView.swift in Sources */,
+				52CE88D08634DC3F8F77D2BC /* SmartFolderEditorSheet.swift in Sources */,
+				98871719B56CD5820DF78F27 /* WhatsNewSheet.swift in Sources */,
+				F5EF9FFF397341A82DD1FF7B /* LauncherPanel.swift in Sources */,
+				7B1B76B37E960FC91159B472 /* LauncherWindowController.swift in Sources */,
+				A2C39129B104917BB9371172 /* SettingsWindowController.swift in Sources */,
+				CD29B0A8ACC7F90BAEBFCB13 /* StatusBarController.swift in Sources */,
+				8B11FCC028414F234427D1BE /* WindowLevelCoordinator.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7A42782F807466C368276F0A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B8E39834D1AAF57D832064A /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5F0B78B519E2AE0380A10F9F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				821BF0FBB3A16F40EDA063BD /* AppDiscoveryTests.swift in Sources */,
+				501FB6E59C43AC2B9EC0A014 /* CategoryMappingTests.swift in Sources */,
+				CFDA6AA518BC346224F2948F /* FuzzySearchTests.swift in Sources */,
+				440DB13622BCDCF67E76AAC2 /* GestureEngineTests.swift in Sources */,
+				BDB381CA2AC3DE471C718E85 /* LaunchpadImporterTests.swift in Sources */,
+				5A279EE8A31266CF35318204 /* PersistenceAndSecurityTests.swift in Sources */,
+				DB22C0C3E2C7B9B19D0DE5A0 /* SmartAndNestedFolderTests.swift in Sources */,
+				5A5A678B31A77E73C1DFFF66 /* StoreLayoutTests.swift in Sources */,
+				EDFF23C43B788A4F818AAA67 /* TombstoneAndUndoTests.swift in Sources */,
+				7C1FDB35A4DAE4F717F98227 /* URLSchemeAndSpacesTests.swift in Sources */,
+				0A7F371A867524A3EBA8EDEE /* WindowZOrderAndPagingTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7AEE134B6EA0550F38166F40 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 246908BB2B9DB26FE54AE7F7 /* GlassPadLauncher */;
+			targetProxy = 4032026FBAC55E3DA07CD153 /* PBXContainerItemProxy */;
+		};
+		A18531EB884430FB88A8ED73 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C1A03C42E3A720A5B3F26E8D /* GlassPad */;
+			targetProxy = 08ADAE01D5D578D8697623CB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		ADBF2A7E925260D30804AD46 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		97EA59459CE2CD2C081B49D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		094A9C9BD91236DFD7863DF5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GlassPad/Resources/GlassPad.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = GlassPad/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = (
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		6401D05D5C5DA723D36C4CB5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GlassPad/Resources/GlassPad.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = GlassPad/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = (
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		D96101591CBD9DA4B290CFF6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GlassPad/Resources/GlassPad.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = GlassPadShortcut/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad.Launcher;
+				PRODUCT_NAME = "GlassPad Launcher";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		54FB166D46B143C5EA22195D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = GlassPad/Resources/GlassPad.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_LANGUAGE = en;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = GlassPadShortcut/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad.Launcher;
+				PRODUCT_NAME = "GlassPad Launcher";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		9D115387F54B79363A667095 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 11;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPadTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPad";
+			};
+			name = Debug;
+		};
+		FE3DC087BD578B2699BEF064 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = "arm64 x86_64";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 11;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPadTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPad";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1B9DAA1375A387B9D21031EF /* Build configuration list for PBXProject "GlassPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ADBF2A7E925260D30804AD46 /* Debug */,
+				97EA59459CE2CD2C081B49D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DCCAEFCB7C0798DFEBF1FFAD /* Build configuration list for PBXNativeTarget "GlassPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				094A9C9BD91236DFD7863DF5 /* Debug */,
+				6401D05D5C5DA723D36C4CB5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D1519C5E11731B4A0DE99E93 /* Build configuration list for PBXNativeTarget "GlassPadLauncher" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D96101591CBD9DA4B290CFF6 /* Debug */,
+				54FB166D46B143C5EA22195D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A8B093BE7D5DBC434D6F722E /* Build configuration list for PBXNativeTarget "GlassPadTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9D115387F54B79363A667095 /* Debug */,
+				FE3DC087BD578B2699BEF064 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7F5BC971C29DCF0AA894BF5C /* Project object */;
+}
