@@ -18,6 +18,7 @@ enum SystemSettingsDestination: Equatable, Sendable {
     case accessibility
     case inputMonitoring
     case trackpadMoreGestures
+    case trackpadPointClick
     case keyboardShortcuts
 }
 
@@ -38,21 +39,50 @@ struct SystemGesturePrefsSnapshot: Equatable, Sendable {
     var fiveFingerPinchGesture: Int?
     var fourFingerVertSwipeGesture: Int?
     var threeFingerTapGesture: Int?
+    var symbolicHotKey160Enabled: Bool? = nil
+    var threeFingerDragEnabled: Bool? = nil
 
     static func readCurrent() -> SystemGesturePrefsSnapshot {
-        let dock = UserDefaults(suiteName: "com.apple.dock")
-        let appleMT = UserDefaults(suiteName: "com.apple.AppleMultitouchTrackpad")
-        let btMT = UserDefaults(suiteName: "com.apple.driver.AppleBluetoothMultitouch.trackpad")
-        let suites = [appleMT, btMT, dock].compactMap { $0 }
+        let dockDomain = "com.apple.dock"
+        let appleMTDomain = "com.apple.AppleMultitouchTrackpad"
+        let btMTDomain = "com.apple.driver.AppleBluetoothMultitouch.trackpad"
+        let symDomain = "com.apple.symbolichotkeys"
 
-        func readBool(_ suite: UserDefaults?, key: String) -> Bool? {
-            (suite?.object(forKey: key) as? NSNumber)?.boolValue
+        for domain in [dockDomain, appleMTDomain, btMTDomain, symDomain] {
+            let cfDom = domain as CFString
+            CFPreferencesAppSynchronize(cfDom)
+            CFPreferencesSynchronize(cfDom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSynchronize(cfDom, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost)
         }
 
-        func readInt(_ suites: [UserDefaults], keys: [String]) -> Int? {
-            for suite in suites {
+        let dockPlist = readPlistDict(domain: dockDomain)
+        let applePlist = readPlistDict(domain: appleMTDomain)
+        let btPlist = readPlistDict(domain: btMTDomain)
+        let symPlist = readPlistDict(domain: symDomain)
+
+        func readValue(_ key: String, domain: String, plist: [String: Any]?) -> Any? {
+            let cfKey = key as CFString
+            let cfDom = domain as CFString
+            if let v = CFPreferencesCopyValue(cfKey, cfDom, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) {
+                return v
+            }
+            if let v = CFPreferencesCopyValue(cfKey, cfDom, kCFPreferencesCurrentUser, kCFPreferencesCurrentHost) {
+                return v
+            }
+            return plist?[key]
+        }
+
+        func readBool(_ key: String, domain: String, plist: [String: Any]?) -> Bool? {
+            guard let val = readValue(key, domain: domain, plist: plist) else { return nil }
+            if let b = val as? Bool { return b }
+            if let n = val as? NSNumber { return n.boolValue }
+            return nil
+        }
+
+        func readInt(domains: [(String, [String: Any]?)], keys: [String]) -> Int? {
+            for (domain, plist) in domains {
                 for key in keys {
-                    if let num = suite.object(forKey: key) as? NSNumber {
+                    if let num = readValue(key, domain: domain, plist: plist) as? NSNumber {
                         return num.intValue
                     }
                 }
@@ -60,28 +90,58 @@ struct SystemGesturePrefsSnapshot: Equatable, Sendable {
             return nil
         }
 
+        let mtDomains: [(String, [String: Any]?)] = [
+            (appleMTDomain, applePlist),
+            (btMTDomain, btPlist),
+            (dockDomain, dockPlist),
+        ]
+
+        var hotKey160Enabled: Bool?
+        let symDict = (readValue("AppleSymbolicHotKeys", domain: symDomain, plist: symPlist) as? [String: Any])
+            ?? (symPlist?["AppleSymbolicHotKeys"] as? [String: Any])
+        if let entry160 = symDict?["160"] as? [String: Any],
+           let num = entry160["enabled"] as? NSNumber {
+            hotKey160Enabled = num.boolValue
+        }
+
+        let drag3Enabled = readBool("TrackpadThreeFingerDrag", domain: appleMTDomain, plist: applePlist)
+            ?? readBool("TrackpadThreeFingerDrag", domain: btMTDomain, plist: btPlist)
+
         return SystemGesturePrefsSnapshot(
-            showLaunchpadGestureEnabled: readBool(dock, key: "showLaunchpadGestureEnabled"),
-            showDesktopGestureEnabled: readBool(dock, key: "showDesktopGestureEnabled"),
-            showAppExposeGestureEnabled: readBool(dock, key: "showAppExposeGestureEnabled"),
-            showMissionControlGestureEnabled: readBool(dock, key: "showMissionControlGestureEnabled"),
-            fourFingerPinchGesture: readInt(suites, keys: [
+            showLaunchpadGestureEnabled: readBool("showLaunchpadGestureEnabled", domain: dockDomain, plist: dockPlist),
+            showDesktopGestureEnabled: readBool("showDesktopGestureEnabled", domain: dockDomain, plist: dockPlist),
+            showAppExposeGestureEnabled: readBool("showAppExposeGestureEnabled", domain: dockDomain, plist: dockPlist),
+            showMissionControlGestureEnabled: readBool("showMissionControlGestureEnabled", domain: dockDomain, plist: dockPlist),
+            fourFingerPinchGesture: readInt(domains: mtDomains, keys: [
                 "TrackpadFourFingerPinchGesture",
                 "com.apple.trackpad.fourFingerPinchSwipeGesture",
             ]),
-            fiveFingerPinchGesture: readInt(suites, keys: [
+            fiveFingerPinchGesture: readInt(domains: mtDomains, keys: [
                 "TrackpadFiveFingerPinchGesture",
                 "com.apple.trackpad.fiveFingerPinchSwipeGesture",
             ]),
-            fourFingerVertSwipeGesture: readInt(suites, keys: [
+            fourFingerVertSwipeGesture: readInt(domains: mtDomains, keys: [
                 "TrackpadFourFingerVertSwipeGesture",
                 "com.apple.trackpad.fourFingerVertSwipeGesture",
             ]),
-            threeFingerTapGesture: readInt(suites, keys: [
+            threeFingerTapGesture: readInt(domains: mtDomains, keys: [
                 "TrackpadThreeFingerTapGesture",
                 "com.apple.trackpad.threeFingerTapGesture",
-            ])
+            ]),
+            symbolicHotKey160Enabled: hotKey160Enabled,
+            threeFingerDragEnabled: drag3Enabled
         )
+    }
+
+    private static func readPlistDict(domain: String) -> [String: Any]? {
+        let prefsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences", isDirectory: true)
+        let url = prefsDir.appendingPathComponent("\(domain).plist", isDirectory: false)
+        guard let data = try? Data(contentsOf: url, options: [.mappedIfSafe]),
+              let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let dict = obj as? [String: Any] else {
+            return nil
+        }
+        return dict
     }
 }
 
@@ -108,6 +168,8 @@ final class GestureEngine {
         var suppressUntilTimestamp: TimeInterval = -10
         var activeOverride: Bool
         var suppressedHardwareKeyDown: Bool = false
+        var lastDispatchedPinchDirection: InteractivePinchDirection?
+        var lastDispatchedPinchProgress: Double = -1
     }
 
     private final class TapBox: @unchecked Sendable {
@@ -155,7 +217,25 @@ final class GestureEngine {
                 }
 
                 let shouldSuppress = state.activeOverride && output.shouldSuppressSystemEvent
-                let hasUIWork = output.triggered != nil || output.interactivePinch != nil || output.pinchProgress != nil
+                if let phase = output.interactivePinch {
+                    switch phase {
+                    case .changed(let dir, let progress, _):
+                        if state.lastDispatchedPinchDirection == dir,
+                           progress > 0.02,
+                           progress < 0.98,
+                           abs(progress - state.lastDispatchedPinchProgress) < 0.002 {
+                            return (shouldSuppress, nil)
+                        }
+                        state.lastDispatchedPinchDirection = dir
+                        state.lastDispatchedPinchProgress = progress
+                    case .ended:
+                        state.lastDispatchedPinchDirection = nil
+                        state.lastDispatchedPinchProgress = -1
+                    }
+                    return (shouldSuppress, output)
+                }
+
+                let hasUIWork = output.triggered != nil || output.pinchProgress != nil
                 return (shouldSuppress, hasUIWork ? output : nil)
             }
         }
@@ -199,12 +279,22 @@ final class GestureEngine {
     }
 
     private final class NotificationObserverBox: @unchecked Sendable {
-        var token: NSObjectProtocol?
+        var workspaceTokens: [NSObjectProtocol] = []
+        var distributedTokens: [NSObjectProtocol] = []
+        var prefsWatchSource: DispatchSourceFileSystemObject?
+        var prefsCoalesceWorkItem: DispatchWorkItem?
 
         deinit {
-            if let token {
+            for token in workspaceTokens {
                 NotificationCenter.default.removeObserver(token)
             }
+            for token in distributedTokens {
+                DistributedNotificationCenter.default().removeObserver(token)
+            }
+            prefsCoalesceWorkItem?.cancel()
+            prefsCoalesceWorkItem = nil
+            prefsWatchSource?.cancel()
+            prefsWatchSource = nil
         }
     }
 
@@ -212,17 +302,20 @@ final class GestureEngine {
     private(set) var inputMonitoringGranted: Bool = false
     private(set) var tapAccessMode: TapAccessMode = .inactive
     private(set) var lastPermissionFeedback: String?
+    private(set) var hasRequestedPermissionThisSession: Bool = false
     private(set) var systemConflicts: [GestureSystemConflict] = []
     private(set) var lastDetectedGestureDescription: String = "Waiting for gesture…"
     private(set) var lastDetectedTimestamp: Date?
 
     private var config = GestureConfiguration()
+    private var pauseHotCorners = false
     private var analyzer = TouchGestureAnalyzer()
     private let monitorsLock = OSAllocatedUnfairLock(initialState: InternalMonitors())
     private let activeAppObserver = NotificationObserverBox()
     private var isLauncherOpenProvider: () -> Bool = { false }
     private var lastProcessedTouchTimestamp: TimeInterval = -1
     private var permissionWatchTask: Task<Void, Never>?
+    private var watchSubscriberCount: Int = 0
 
     // Event-driven Hot Corner state (zero continuous polling timers!)
     private var activeCorner: HotCornerPosition?
@@ -237,7 +330,7 @@ final class GestureEngine {
 
     init() {
         refreshPermissions(restartTapIfNeeded: false)
-        activeAppObserver.token = NotificationCenter.default.addObserver(
+        let activeToken = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: .main
@@ -246,23 +339,69 @@ final class GestureEngine {
                 self?.refreshPermissions(restartTapIfNeeded: true)
             }
         }
+        let keyWindowToken = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshPermissions(restartTapIfNeeded: true)
+            }
+        }
+        let axDistributedToken = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.accessibility.api"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
+            }
+        }
+        activeAppObserver.workspaceTokens = [activeToken, keyWindowToken]
+        activeAppObserver.distributedTokens = [axDistributedToken]
     }
 
     nonisolated deinit {
         teardownMonitorsSync()
     }
 
+    static func accessibilityPermissionTitle(
+        macOSMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    ) -> String {
+        macOSMajorVersion >= 27 ? "Device Control & Data Access" : "Accessibility"
+    }
+
+    static func accessibilityPermissionSubtitle(
+        macOSMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    ) -> String {
+        macOSMajorVersion >= 27
+            ? "Listed under Privacy & Security → Accessibility / Device Control. Lets GlassPad intercept and override macOS gestures."
+            : "Required to block and override matching macOS gestures globally."
+    }
+
+    var effectiveOverrideGranted: Bool {
+        accessibilityGranted || tapAccessMode == .activeOverride
+    }
+
+    var effectiveInputAccessGranted: Bool {
+        inputMonitoringGranted || tapAccessMode != .inactive || accessibilityGranted
+    }
+
+    var isGestureAccessReady: Bool {
+        config.overrideSystemGestures ? effectiveOverrideGranted : effectiveInputAccessGranted
+    }
+
     var hasAnyTrackpadPermission: Bool {
-        accessibilityGranted || inputMonitoringGranted
+        effectiveInputAccessGranted || effectiveOverrideGranted
     }
 
     var permissionStatusLabel: String {
-        if accessibilityGranted && inputMonitoringGranted {
-            return "Accessibility & Input Monitoring Granted"
-        } else if accessibilityGranted {
-            return "Accessibility Granted"
-        } else if inputMonitoringGranted {
-            return "Input Monitoring Granted (Accessibility needed to override)"
+        if effectiveOverrideGranted && effectiveInputAccessGranted {
+            return "\(Self.accessibilityPermissionTitle()) & Input Monitoring Granted"
+        } else if effectiveOverrideGranted {
+            return "\(Self.accessibilityPermissionTitle()) Granted"
+        } else if effectiveInputAccessGranted {
+            return "Input Monitoring Granted (\(Self.accessibilityPermissionTitle()) needed to override)"
         }
         return "Permission Required for Global Trackpad Gestures"
     }
@@ -271,16 +410,38 @@ final class GestureEngine {
         monitorsLock.withLock { $0.tapBox }?.setLauncherOpen(isOpen)
     }
 
-    func refreshPermissions(restartTapIfNeeded: Bool = true) {
+    func refreshPermissions(restartTapIfNeeded: Bool = true, forceProbeTap: Bool = false) {
         let prevAccessibility = accessibilityGranted
         let prevInputMonitoring = inputMonitoringGranted
 
-        accessibilityGranted = AXIsProcessTrusted()
-        inputMonitoringGranted = CGPreflightListenEventAccess()
-        systemConflicts = Self.resolveSystemConflicts(
+        let nextAccessibility = AXIsProcessTrusted()
+        let nextInputMonitoring = CGPreflightListenEventAccess()
+        if nextAccessibility != accessibilityGranted {
+            accessibilityGranted = nextAccessibility
+        }
+        if nextInputMonitoring != inputMonitoringGranted {
+            inputMonitoringGranted = nextInputMonitoring
+        }
+
+        // Verify any existing Mach port is still alive and enabled.
+        let hasInvalidMachPort = monitorsLock.withLock { state -> Bool in
+            guard let port = state.tapBox?.machPort else { return false }
+            return !CFMachPortIsValid(port)
+        }
+        if hasInvalidMachPort {
+            teardownTapAndKeyMonitorsSync()
+            if tapAccessMode != .inactive {
+                tapAccessMode = .inactive
+            }
+        }
+
+        let nextConflicts = Self.resolveSystemConflicts(
             for: config,
             snapshot: SystemGesturePrefsSnapshot.readCurrent()
         )
+        if nextConflicts != systemConflicts {
+            systemConflicts = nextConflicts
+        }
 
         if accessibilityGranted && !prevAccessibility {
             lastPermissionFeedback = nil
@@ -289,60 +450,82 @@ final class GestureEngine {
         }
 
         if restartTapIfNeeded && (config.globalTrackpadGesturesEnabled || config.useHardwareLaunchpadKey) {
-            let shouldUpgradeToActive = config.overrideSystemGestures
-                && accessibilityGranted
-                && tapAccessMode != .activeOverride
+            let canAttemptActive = config.overrideSystemGestures && (accessibilityGranted || hasRequestedPermissionThisSession || forceProbeTap)
+            let shouldUpgradeToActive = canAttemptActive && tapAccessMode != .activeOverride
             let shouldStartListenOnly = !shouldUpgradeToActive
-                && hasAnyTrackpadPermission
+                && (hasAnyTrackpadPermission || hasRequestedPermissionThisSession || forceProbeTap)
                 && tapAccessMode == .inactive
             let permsChanged = (accessibilityGranted != prevAccessibility) || (inputMonitoringGranted != prevInputMonitoring)
-            if shouldUpgradeToActive || shouldStartListenOnly || (permsChanged && tapAccessMode != .inactive) {
+
+            if shouldUpgradeToActive || shouldStartListenOnly || (permsChanged && tapAccessMode != .inactive) || forceProbeTap {
+                let allowProbe = hasRequestedPermissionThisSession || forceProbeTap
                 teardownTapAndKeyMonitorsSync()
                 tapAccessMode = .inactive
                 startTrackpadAndKeyMonitoring(
                     enableTrackpad: config.globalTrackpadGesturesEnabled,
-                    enableLaunchpadKey: config.useHardwareLaunchpadKey
+                    enableLaunchpadKey: config.useHardwareLaunchpadKey,
+                    allowUnpreflightedProbe: allowProbe
                 )
+                if tapAccessMode == .activeOverride && lastPermissionFeedback != nil {
+                    lastPermissionFeedback = nil
+                }
             }
         }
     }
 
     func requestAccessibilityPermission() {
+        hasRequestedPermissionThisSession = true
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
-        refreshPermissions(restartTapIfNeeded: true)
+        refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
     }
 
     func requestInputMonitoringPermission() {
+        hasRequestedPermissionThisSession = true
         _ = CGRequestListenEventAccess()
-        refreshPermissions(restartTapIfNeeded: true)
+        refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
     }
 
     func requestAccessibilityPermissionAndOpenSettings() {
+        hasRequestedPermissionThisSession = true
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
-        refreshPermissions(restartTapIfNeeded: true)
+        refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
 
-        guard !accessibilityGranted else {
-            lastPermissionFeedback = "Accessibility enabled — GlassPad can override matching gestures."
+        guard !effectiveOverrideGranted else {
+            lastPermissionFeedback = "\(Self.accessibilityPermissionTitle()) enabled — GlassPad can override matching gestures."
             return
         }
 
         openSystemSettings(.accessibility)
-        lastPermissionFeedback = "Opened Accessibility settings. Enable GlassPad in the list — or if it is already enabled after an update, remove (−) and re-add GlassPad.app."
+        lastPermissionFeedback = "Opened \(Self.accessibilityPermissionTitle()). Turn on GlassPad in the list — if it is already enabled from an earlier build, click (−) to remove and re-add GlassPad.app."
     }
 
     func requestInputMonitoringPermissionAndOpenSettings() {
+        hasRequestedPermissionThisSession = true
         _ = CGRequestListenEventAccess()
-        refreshPermissions(restartTapIfNeeded: true)
+        refreshPermissions(restartTapIfNeeded: true, forceProbeTap: true)
 
-        guard !inputMonitoringGranted else {
+        guard !effectiveInputAccessGranted else {
             lastPermissionFeedback = "Input Monitoring enabled."
             return
         }
 
         openSystemSettings(.inputMonitoring)
-        lastPermissionFeedback = "Opened Input Monitoring settings. Enable GlassPad in the list (or remove (−) and re-add GlassPad.app after an update)."
+        lastPermissionFeedback = "Opened Input Monitoring. Enable GlassPad in the list — if it was already enabled before an update, click Re-check or Relaunch GlassPad."
+    }
+
+    func relaunchApp() {
+        let appURL = Bundle.main.bundleURL
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { app, _ in
+            guard app != nil else { return }
+            Task { @MainActor in
+                NSApp.terminate(nil)
+            }
+        }
     }
 
     func revealAppInFinder() {
@@ -366,22 +549,23 @@ final class GestureEngine {
         switch destination {
         case .accessibility:
             candidates = [
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
                 "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
             ]
         case .inputMonitoring:
             candidates = [
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ListenEvent",
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
                 "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
             ]
-        case .trackpadMoreGestures:
+        case .trackpadMoreGestures, .trackpadPointClick:
             candidates = [
                 "x-apple.systempreferences:com.apple.Trackpad-Settings.extension",
                 "x-apple.systempreferences:com.apple.preference.trackpad",
             ]
         case .keyboardShortcuts:
             candidates = [
-                "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts",
                 "x-apple.systempreferences:com.apple.Keyboard-Settings.extension",
                 "x-apple.systempreferences:com.apple.preference.keyboard?Shortcuts",
             ]
@@ -395,26 +579,75 @@ final class GestureEngine {
     }
 
     func startPermissionWatch() {
-        permissionWatchTask?.cancel()
-        permissionWatchTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled, let self else { return }
-                self.refreshPermissions(restartTapIfNeeded: true)
+        watchSubscriberCount += 1
+        startPreferencesDirectoryWatchIfNeeded()
+        if permissionWatchTask == nil {
+            permissionWatchTask = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled, let self, self.watchSubscriberCount > 0 else { return }
+                    self.refreshPermissions(restartTapIfNeeded: true)
+                }
             }
         }
+        refreshPermissions(restartTapIfNeeded: true)
     }
 
     func stopPermissionWatch() {
-        permissionWatchTask?.cancel()
-        permissionWatchTask = nil
+        watchSubscriberCount = max(0, watchSubscriberCount - 1)
+        if watchSubscriberCount == 0 {
+            permissionWatchTask?.cancel()
+            permissionWatchTask = nil
+            stopPreferencesDirectoryWatch()
+        }
+    }
+
+    private func startPreferencesDirectoryWatchIfNeeded() {
+        guard activeAppObserver.prefsWatchSource == nil else { return }
+        let prefsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences", isDirectory: true)
+        let fd = open(prefsDir.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .rename, .attrib, .link],
+            queue: .main
+        )
+        source.setEventHandler { [weak self] in
+            self?.scheduleCoalescedPreferencesRefresh()
+        }
+        source.setCancelHandler {
+            close(fd)
+        }
+        activeAppObserver.prefsWatchSource = source
+        source.resume()
+    }
+
+    private func stopPreferencesDirectoryWatch() {
+        activeAppObserver.prefsCoalesceWorkItem?.cancel()
+        activeAppObserver.prefsCoalesceWorkItem = nil
+        activeAppObserver.prefsWatchSource?.cancel()
+        activeAppObserver.prefsWatchSource = nil
+    }
+
+    private func scheduleCoalescedPreferencesRefresh() {
+        activeAppObserver.prefsCoalesceWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.refreshPermissions(restartTapIfNeeded: true)
+            }
+        }
+        activeAppObserver.prefsCoalesceWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: item)
     }
 
     func configure(
         with newConfig: GestureConfiguration,
+        pauseHotCorners: Bool = false,
         isLauncherOpen: @escaping () -> Bool
     ) {
         self.config = newConfig
+        self.pauseHotCorners = pauseHotCorners
         self.isLauncherOpenProvider = isLauncherOpen
         refreshPermissions(restartTapIfNeeded: false)
         stop()
@@ -422,11 +655,12 @@ final class GestureEngine {
         if newConfig.globalTrackpadGesturesEnabled || newConfig.useHardwareLaunchpadKey {
             startTrackpadAndKeyMonitoring(
                 enableTrackpad: newConfig.globalTrackpadGesturesEnabled,
-                enableLaunchpadKey: newConfig.useHardwareLaunchpadKey
+                enableLaunchpadKey: newConfig.useHardwareLaunchpadKey,
+                allowUnpreflightedProbe: hasRequestedPermissionThisSession
             )
         }
 
-        if !newConfig.enabledHotCorners.isEmpty {
+        if !pauseHotCorners && !newConfig.enabledHotCorners.isEmpty {
             startEventDrivenHotCorners()
         }
     }
@@ -488,7 +722,7 @@ final class GestureEngine {
                     }
                 }
 
-                let settingName = isMacOS26OrLater ? "Launchpad / Apps" : "Launchpad"
+                let settingName = isMacOS26OrLater ? "Apps" : "Launchpad"
                 conflicts.append(
                     GestureSystemConflict(
                         id: "pinch-in-launchpad",
@@ -496,7 +730,7 @@ final class GestureEngine {
                         macOSSettingName: settingName,
                         settingsPath: "System Settings → Trackpad → More Gestures",
                         instruction: isMacOS26OrLater
-                            ? "Turn off 'Launchpad' / 'Apps' (pinch with thumb and three fingers) so only GlassPad opens."
+                            ? "Turn off 'Apps' (pinch with thumb and three fingers) so only GlassPad opens."
                             : "Turn off 'Launchpad' (pinch with thumb and three fingers) so only GlassPad opens.",
                         destination: .trackpadMoreGestures,
                         isEnabledInMacOS: enabledState
@@ -555,9 +789,24 @@ final class GestureEngine {
                         triggerTitle: "3-Finger Double Tap",
                         macOSSettingName: "Look up & data detectors",
                         settingsPath: "System Settings → Trackpad → Point & Click",
-                        instruction: "Switch 'Look up & data detectors' from 'Tap with Three Fingers' to 'Force Click with One Finger' or Off.",
-                        destination: .trackpadMoreGestures,
+                        instruction: "Open Trackpad → Point & Click and set 'Look up & data detectors' to 'Force Click with One Finger' or Off.",
+                        destination: .trackpadPointClick,
                         isEnabledInMacOS: snapshot.threeFingerTapGesture.map { $0 != 0 }
+                    )
+                )
+            }
+
+            if (config.enabledGestures.contains(.pinchIn3) || config.enabledGestures.contains(.pinchOut3Dismiss)),
+               snapshot.threeFingerDragEnabled == true {
+                conflicts.append(
+                    GestureSystemConflict(
+                        id: "pinch-in-3-drag",
+                        triggerTitle: "3-Finger Pinch",
+                        macOSSettingName: "Three-finger drag",
+                        settingsPath: "System Settings → Accessibility → Pointer Control → Trackpad Options",
+                        instruction: "Three-finger drag is currently enabled and can compete with 3-finger pinch gestures.",
+                        destination: .accessibility,
+                        isEnabledInMacOS: true
                     )
                 )
             }
@@ -572,7 +821,7 @@ final class GestureEngine {
                     settingsPath: "System Settings → Keyboard → Keyboard Shortcuts → Launchpad & Dock",
                     instruction: "Turn off Apple's Launchpad / Apps shortcut if pressing the F4 key still opens the built-in overlay.",
                     destination: .keyboardShortcuts,
-                    isEnabledInMacOS: nil
+                    isEnabledInMacOS: snapshot.symbolicHotKey160Enabled
                 )
             )
         }
@@ -663,7 +912,11 @@ final class GestureEngine {
         onHardwareLaunchpadKeyTriggered?()
     }
 
-    private func startTrackpadAndKeyMonitoring(enableTrackpad: Bool, enableLaunchpadKey: Bool) {
+    private func startTrackpadAndKeyMonitoring(
+        enableTrackpad: Bool,
+        enableLaunchpadKey: Bool,
+        allowUnpreflightedProbe: Bool = false
+    ) {
         var mask: CGEventMask = 0
         if enableTrackpad {
             mask |= CGEventMask(1 << 29) // NSEventTypeGesture
@@ -675,7 +928,7 @@ final class GestureEngine {
             mask |= CGEventMask(1 << 14) // NX_SYSDEFINED media / Launchpad key
         }
 
-        let canAttemptActiveOverride = config.overrideSystemGestures && accessibilityGranted
+        let canAttemptActiveOverride = config.overrideSystemGestures && (accessibilityGranted || allowUnpreflightedProbe)
         let syncState = SyncTapState(
             config: config,
             isLauncherOpen: isLauncherOpenProvider(),
@@ -712,8 +965,14 @@ final class GestureEngine {
                         let result = box.processGestureFrame(timestamp: nsEvent.timestamp, points: activePoints)
                         if let output = result.output {
                             let count = activePoints.count
-                            Task { @MainActor in
-                                box.onAnalysisOutput(output, count)
+                            if Thread.isMainThread {
+                                MainActor.assumeIsolated {
+                                    box.onAnalysisOutput(output, count)
+                                }
+                            } else {
+                                Task { @MainActor in
+                                    box.onAnalysisOutput(output, count)
+                                }
                             }
                         }
                         if result.shouldSuppress {
@@ -731,8 +990,14 @@ final class GestureEngine {
                     if keyMatch != .none {
                         let decision = box.handleLaunchpadKeyMatch(keyMatch)
                         if decision.trigger {
-                            Task { @MainActor in
-                                box.onLaunchpadKey()
+                            if Thread.isMainThread {
+                                MainActor.assumeIsolated {
+                                    box.onLaunchpadKey()
+                                }
+                            } else {
+                                Task { @MainActor in
+                                    box.onLaunchpadKey()
+                                }
                             }
                         }
                         if decision.suppress {
@@ -748,7 +1013,7 @@ final class GestureEngine {
         }
 
         var installedMode: TapAccessMode = .inactive
-        if mask != 0 && hasAnyTrackpadPermission {
+        if mask != 0 && (hasAnyTrackpadPermission || allowUnpreflightedProbe) {
             let attempts: [(CGEventTapLocation, CGEventTapOptions, TapAccessMode)] = canAttemptActiveOverride
                 ? [
                     (.cghidEventTap, .defaultTap, .activeOverride),
@@ -899,7 +1164,7 @@ final class GestureEngine {
     }
 
     private func evaluateHotCornersOnMove() {
-        guard !config.enabledHotCorners.isEmpty else { return }
+        guard !pauseHotCorners, !config.enabledHotCorners.isEmpty else { return }
         let mouse = NSEvent.mouseLocation
         let hitRadius: CGFloat = 6.0
         let exitRadius: CGFloat = 24.0

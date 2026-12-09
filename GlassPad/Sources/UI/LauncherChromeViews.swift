@@ -43,7 +43,13 @@ struct LauncherHeaderView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .frame(maxWidth: 340)
-        .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.55, interactive: true)
+        .chromeCapsuleSurface(
+            in: Capsule(),
+            appearance: appearance,
+            enableNestedGlass: store.preferences.enableNestedControlGlass,
+            tintMultiplier: 0.55,
+            interactive: true
+        )
         .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) {
             if store.spaces.count > 1 || store.peekHiddenApps {
@@ -72,15 +78,27 @@ struct LauncherHeaderView: View {
         }
         .overlay(alignment: .trailing) {
             // Compact 3-button right utility bar: Actions/Sort, Presentation Mode, Settings
-            LiquidGlassGroup(spacing: 2) {
-                HStack(spacing: 2) {
-                    actionsMenu
-                    presentationToggleButton
-                    settingsButton
+            let barContent = HStack(spacing: 2) {
+                actionsMenu
+                presentationToggleButton
+                settingsButton
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 3)
+            .chromeCapsuleSurface(
+                in: Capsule(),
+                appearance: appearance,
+                enableNestedGlass: store.preferences.enableNestedControlGlass,
+                tintMultiplier: 0.45,
+                interactive: true
+            )
+
+            Group {
+                if store.preferences.enableNestedControlGlass {
+                    LiquidGlassGroup(spacing: 2) { barContent }
+                } else {
+                    barContent
                 }
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
-                .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.45, interactive: true)
             }
             .fixedSize()
         }
@@ -190,7 +208,13 @@ struct LauncherHeaderView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.45, interactive: true)
+            .chromeCapsuleSurface(
+                in: Capsule(),
+                appearance: appearance,
+                enableNestedGlass: store.preferences.enableNestedControlGlass,
+                tintMultiplier: 0.45,
+                interactive: true
+            )
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -360,7 +384,12 @@ struct LauncherFavoritesShelfView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
             }
-            .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.45)
+            .chromeCapsuleSurface(
+                in: Capsule(),
+                appearance: appearance,
+                enableNestedGlass: store.preferences.enableNestedControlGlass,
+                tintMultiplier: 0.45
+            )
         }
     }
 }
@@ -424,7 +453,12 @@ struct LauncherMultiSelectBarView: View {
         .font(.caption.weight(.medium))
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
-        .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.5)
+        .chromeCapsuleSurface(
+            in: Capsule(),
+            appearance: appearance,
+            enableNestedGlass: store.preferences.enableNestedControlGlass,
+            tintMultiplier: 0.5
+        )
     }
 }
 
@@ -444,6 +478,7 @@ private struct CategoryBarWindowRectReader: NSViewRepresentable {
 
     final class RectObserverView: NSView {
         var onRectChange: (@MainActor (NSRect?) -> Void)?
+        private var lastReportedRect: NSRect?
 
         override func layout() {
             super.layout()
@@ -456,7 +491,9 @@ private struct CategoryBarWindowRectReader: NSViewRepresentable {
         }
 
         func reportRect() {
-            let rect = window != nil ? convert(bounds, to: nil) : nil
+            let rect = window != nil ? convert(bounds, to: nil).integral : nil
+            guard rect != lastReportedRect else { return }
+            lastReportedRect = rect
             Task { @MainActor [weak self] in
                 self?.onRectChange?(rect)
             }

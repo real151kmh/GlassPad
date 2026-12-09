@@ -25,6 +25,7 @@ struct AppGridView: View {
     var onComputedPageCapacity: ((Int) -> Void)? = nil
 
     @State private var accessibility = AccessibilityDisplayObserver.shared
+    @State private var powerState = PowerStateMonitor.shared
     @State private var edgeFlipTask: Task<Void, Never>?
     @State private var activeEdgeDirection: Int?
     @State private var continuousEdgeScrollTask: Task<Void, Never>?
@@ -32,6 +33,12 @@ struct AppGridView: View {
     @State private var fileDropTargetAppID: String?
 
     private var appearance: AppearanceSettings { store.preferences.appearance }
+    private var effectiveReduceMotion: Bool {
+        accessibility.reduceMotion || powerState.effectiveProfile.reduceAnimations
+    }
+    private var effectiveHapticsEnabled: Bool {
+        appearance.hapticFeedbackEnabled && !powerState.effectiveProfile.disableHaptics
+    }
 
     private var allowDragAndDrop: Bool {
         !isSearchActive
@@ -40,6 +47,7 @@ struct AppGridView: View {
             && !store.isEditMode
     }
 
+    private static let eagerGridThreshold = 160
     private let gridHorizontalPadding: CGFloat = 20
     private let continuousTopPadding: CGFloat = 8
     private let pagedTopPadding: CGFloat = 8
@@ -49,11 +57,30 @@ struct AppGridView: View {
             let cols = resolvedColumns(for: geo.size.width)
             let tileWidth = resolvedTileWidth(availableWidth: geo.size.width, columns: cols)
             let tileHeight = resolvedTileHeight()
-            let style = TileStyleProps.from(
+            let baseStyle = TileStyleProps.from(
                 store: store,
                 tileWidth: tileWidth,
                 tileHeight: tileHeight,
-                reduceMotion: accessibility.reduceMotion
+                reduceMotion: effectiveReduceMotion
+            )
+            let style = TileStyleProps(
+                iconSize: baseStyle.iconSize,
+                tileWidth: baseStyle.tileWidth,
+                tileHeight: baseStyle.tileHeight,
+                showLabels: baseStyle.showLabels,
+                labelLineLimit: baseStyle.labelLineLimit,
+                labelFontSize: baseStyle.labelFontSize,
+                labelWeight: baseStyle.labelWeight,
+                fontChoice: baseStyle.fontChoice,
+                showRunningIndicators: baseStyle.showRunningIndicators,
+                showNewAppBadges: baseStyle.showNewAppBadges,
+                iconAppearanceMode: baseStyle.iconAppearanceMode,
+                uniformSquircleIcons: baseStyle.uniformSquircleIcons,
+                accentColor: baseStyle.accentColor,
+                isSystemAccent: baseStyle.isSystemAccent,
+                hapticFeedbackEnabled: effectiveHapticsEnabled,
+                reduceMotion: effectiveReduceMotion,
+                isFullscreen: baseStyle.isFullscreen
             )
             let rowSpacing = appearance.gridSpacing + 2
             let itemCount = isSearchActive ? searchResults.count : entries.count
@@ -165,29 +192,65 @@ struct AppGridView: View {
                             .frame(height: 1)
                             .id("grid-top-anchor")
 
-                        LazyVGrid(
-                            columns: Array(repeating: GridItem(.fixed(tileWidth), spacing: appearance.gridSpacing), count: columns),
-                            spacing: rowSpacing
-                        ) {
-                            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                                entryView(
-                                    entry,
-                                    slotIndex: index,
-                                    pageOffset: 0,
-                                    visibleSliceCount: entries.count,
-                                    columns: columns,
-                                    tileWidth: tileWidth,
-                                    tileHeight: tileHeight,
-                                    rowSpacing: rowSpacing,
-                                    topPadding: continuousTopPadding,
-                                    viewportWidth: viewportWidth,
-                                    totalPages: 1,
-                                    isPaged: false,
-                                    quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
-                                    folderBadgeName: nil,
-                                    style: style
-                                )
-                                .id(entry.id)
+                        Group {
+                            if entries.count <= Self.eagerGridThreshold {
+                                let rowCount = (entries.count + columns - 1) / columns
+                                VStack(alignment: .leading, spacing: rowSpacing) {
+                                    ForEach(0..<rowCount, id: \.self) { rowIndex in
+                                        let rowStart = rowIndex * columns
+                                        let rowEnd = min(entries.count, rowStart + columns)
+                                        HStack(alignment: .top, spacing: appearance.gridSpacing) {
+                                            ForEach(rowStart..<rowEnd, id: \.self) { index in
+                                                let entry = entries[index]
+                                                entryView(
+                                                    entry,
+                                                    slotIndex: index,
+                                                    pageOffset: 0,
+                                                    visibleSliceCount: entries.count,
+                                                    columns: columns,
+                                                    tileWidth: tileWidth,
+                                                    tileHeight: tileHeight,
+                                                    rowSpacing: rowSpacing,
+                                                    topPadding: continuousTopPadding,
+                                                    viewportWidth: viewportWidth,
+                                                    totalPages: 1,
+                                                    isPaged: false,
+                                                    quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
+                                                    folderBadgeName: nil,
+                                                    style: style
+                                                )
+                                                .id(entry.id)
+                                            }
+                                        }
+                                        .frame(height: tileHeight, alignment: .top)
+                                    }
+                                }
+                            } else {
+                                LazyVGrid(
+                                    columns: Array(repeating: GridItem(.fixed(tileWidth), spacing: appearance.gridSpacing), count: columns),
+                                    spacing: rowSpacing
+                                ) {
+                                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                                        entryView(
+                                            entry,
+                                            slotIndex: index,
+                                            pageOffset: 0,
+                                            visibleSliceCount: entries.count,
+                                            columns: columns,
+                                            tileWidth: tileWidth,
+                                            tileHeight: tileHeight,
+                                            rowSpacing: rowSpacing,
+                                            topPadding: continuousTopPadding,
+                                            viewportWidth: viewportWidth,
+                                            totalPages: 1,
+                                            isPaged: false,
+                                            quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
+                                            folderBadgeName: nil,
+                                            style: style
+                                        )
+                                        .id(entry.id)
+                                    }
+                                }
                             }
                         }
                         .padding(.horizontal, gridHorizontalPadding)
@@ -237,7 +300,7 @@ struct AppGridView: View {
             .scrollIndicators(.automatic)
             .onChange(of: store.selectedEntryID) { _, selectedID in
                 guard let selectedID else { return }
-                if accessibility.reduceMotion {
+                if effectiveReduceMotion {
                     proxy.scrollTo(selectedID, anchor: .center)
                 } else {
                     withAnimation(.easeOut(duration: 0.16)) {
@@ -630,7 +693,7 @@ struct AppGridView: View {
                     dragCoordinator.cursor.draggedEntry = entry
                     dragCoordinator.cursor.position = value.location
                     dragCoordinator.cursor.isActive = true
-                    HapticFeedback.perform(.alignment, enabled: appearance.hapticFeedbackEnabled)
+                    HapticFeedback.perform(.alignment, enabled: effectiveHapticsEnabled)
                 } else {
                     dragCoordinator.cursor.position = value.location
                     dragCoordinator.pingActivity(store: store)
@@ -673,7 +736,7 @@ struct AppGridView: View {
                         dragCoordinator.setActiveIntent(.addToFolder(folderID: folder.id))
                         return
                     case .app(let targetAppID) where hit.isCenterFolderZone:
-                        let hapticEnabled = appearance.hapticFeedbackEnabled
+                        let hapticEnabled = effectiveHapticsEnabled
                         dragCoordinator.beginFolderDwell(ontoAppID: targetAppID) {
                             HapticFeedback.perform(.levelChange, enabled: hapticEnabled)
                         }
@@ -686,7 +749,7 @@ struct AppGridView: View {
                 dragCoordinator.setActiveIntent(nil)
                 if let currentIndex = entries.firstIndex(where: { $0.id == entry.id }),
                    dragCoordinator.shouldAllowReorder(fromIndex: currentIndex, toIndex: targetGlobalIndex) {
-                    if accessibility.reduceMotion {
+                    if effectiveReduceMotion {
                         store.moveEntryDuringDrag(fromID: entry.id, toIndex: targetGlobalIndex)
                     } else {
                         withAnimation(.spring(duration: 0.20, bounce: 0.0)) {
@@ -712,7 +775,7 @@ struct AppGridView: View {
                         withAnimation(.easeOut(duration: 0.18)) {
                             _ = store.createFolder(draggingAppID: draggedAppID, ontoAppID: targetAppID)
                         }
-                        HapticFeedback.perform(.levelChange, enabled: appearance.hapticFeedbackEnabled)
+                        HapticFeedback.perform(.levelChange, enabled: effectiveHapticsEnabled)
                     default:
                         break
                     }

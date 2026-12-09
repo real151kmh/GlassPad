@@ -8,13 +8,13 @@
 
 Made by **151kmh**
 
-![Version](https://img.shields.io/badge/Version-1.1.0%20(Build%2012)-0A84FF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.2.0%20(Build%2013)-0A84FF?style=flat-square)
 ![Platform](https://img.shields.io/badge/macOS-14.0%2B-1C1C1E?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Universal-arm64%20%2B%20x86__64-30D158?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-FA7343?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Network-Zero%20Entitlements%20%E2%80%A2%20Offline-5E5CE6?style=flat-square)
 
-[Download v1.1.0 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.1.0) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
+[Download v1.2.0 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.2.0) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
 
 </div>
 

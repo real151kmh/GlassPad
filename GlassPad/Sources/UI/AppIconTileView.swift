@@ -141,7 +141,7 @@ struct AsyncAppIconView: View, Equatable {
         let cached = iconCacheService.cachedIcon(for: app, options: opts)
         let resolvedImage = cached ?? asyncImage
         let taskKey = "\(app.id)-\(Int(app.lastModified.timeIntervalSince1970))-\(app.isUnmountedVolume)-\(opts.cacheSignature)"
-        let needsLoad = (cached == nil) || (loadedKey != taskKey)
+        let loadIdentity = cached == nil ? taskKey : "__hit__"
 
         Group {
             if let cgImage = resolvedImage {
@@ -160,11 +160,9 @@ struct AsyncAppIconView: View, Equatable {
             }
         }
         .frame(width: size, height: size)
-        .task(id: "\(taskKey)|\(needsLoad)") {
-            if let cached {
-                asyncImage = cached
-                loadedKey = taskKey
-            } else if let loaded = await iconCacheService.icon(for: app, options: opts) {
+        .task(id: loadIdentity) {
+            guard cached == nil, loadedKey != taskKey else { return }
+            if let loaded = await iconCacheService.icon(for: app, options: opts) {
                 asyncImage = loaded
                 loadedKey = taskKey
             }
@@ -202,7 +200,7 @@ struct AsyncPinnedIconView: View, Equatable {
         let cached = iconCacheService.cachedPinnedIcon(for: item, pixelSize: pixelDim)
         let resolvedImage = cached ?? asyncImage
         let taskKey = "\(item.id.uuidString)-\(item.symbolName)-\(pixelDim)"
-        let needsLoad = (cached == nil) || (loadedKey != taskKey)
+        let loadIdentity = cached == nil ? taskKey : "__hit__"
 
         Group {
             if let cgImage = resolvedImage {
@@ -221,11 +219,9 @@ struct AsyncPinnedIconView: View, Equatable {
             }
         }
         .frame(width: size, height: size)
-        .task(id: "\(taskKey)|\(needsLoad)") {
-            if let cached {
-                asyncImage = cached
-                loadedKey = taskKey
-            } else if let loaded = await iconCacheService.icon(forPinnedItem: item, pixelSize: pixelDim) {
+        .task(id: loadIdentity) {
+            guard cached == nil, loadedKey != taskKey else { return }
+            if let loaded = await iconCacheService.icon(forPinnedItem: item, pixelSize: pixelDim) {
                 asyncImage = loaded
                 loadedKey = taskKey
             }

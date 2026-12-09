@@ -14,8 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var launcherController: LauncherWindowController?
     private var statusBarController: StatusBarController?
     private var settingsController: SettingsWindowController?
+    private var onboardingController: OnboardingWindowController?
     private var windowLevelCoordinator: AuxiliaryPanelLevelCoordinator?
     private var lastAppliedPreferences: GlassPadPreferences?
+    private var lastPauseHotCorners: Bool = false
     private var shortcutToggleObserver: NSObjectProtocol?
 
     private static let shortcutToggleNotification = Notification.Name("com.151kmh.GlassPad.toggleLauncher")
@@ -44,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     animated: true,
                     preferredScreen: self?.settingsController?.activeWindow?.screen
                 )
+            },
+            onOpenSetupWizard: { [weak self] in
+                self?.openSetupWizard(markCompletedWhenFinished: true)
             },
             launcherStateProvider: { [weak self] in
                 let launcher = self?.launcherController
@@ -101,6 +106,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return win.level
             }
         )
+
+        self.onboardingController = OnboardingWindowController(
+            store: store,
+            loginItemManager: loginItemManager,
+            gestureEngine: gestureEngine,
+            powerState: PowerStateMonitor.shared,
+            onComplete: { [weak self] markCompleted, shouldOpenLauncher in
+                guard let self else { return }
+                if markCompleted && !self.store.preferences.hasCompletedOnboarding {
+                    self.store.updatePreferences { $0.hasCompletedOnboarding = true }
+                }
+                self.syncActivationPolicy()
+                if shouldOpenLauncher {
+                    self.launcherController?.show()
+                }
+            },
+            onWindowVisibilityChanged: { [weak self] in
+                self?.syncActivationPolicy()
+            }
+        )
+
+        PowerStateMonitor.shared.onEffectiveProfileChanged = { [weak self] profile in
+            guard let self else { return }
+            self.launcherController?.reapplyGlassAppearanceOnly()
+            self.launcherController?.updateIdleMemoryTrimSchedule()
+            if self.lastPauseHotCorners != profile.pauseHotCorners {
+                self.lastPauseHotCorners = profile.pauseHotCorners
+                self.gestureEngine.configure(
+                    with: self.store.preferences.gestures,
+                    pauseHotCorners: profile.pauseHotCorners
+                ) { [weak self] in
+                    self?.launcherController?.isPanelVisible ?? false
+                }
+            }
+        }
 
         let statusCtrl = StatusBarController(
             onToggleLauncher: { [weak launcherCtrl] in launcherCtrl?.toggle() },
@@ -160,9 +200,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.restartFileSystemWatcher(customDirectories: self.store.preferences.customScanDirectories)
             self.launcherController?.prewarm()
 
+            let forceShowOnboarding = CommandLine.arguments.contains("--show-onboarding")
             let forceOpenLauncher = CommandLine.arguments.contains("--open-launcher")
                 || ProcessInfo.processInfo.environment["GLASSPAD_OPEN_LAUNCHER"] == "1"
-            if forceOpenLauncher {
+            if forceShowOnboarding {
+                self.openSetupWizard(markCompletedWhenFinished: !self.store.preferences.hasCompletedOnboarding)
+            } else if !self.store.preferences.hasCompletedOnboarding {
+                self.openSetupWizard(markCompletedWhenFinished: true)
+            } else if forceOpenLauncher {
                 self.launcherController?.show()
             } else if self.store.preferences.directLaunchOpensSettings {
                 self.openSettings()
@@ -318,6 +363,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowLevelCoordinator?.syncAuxiliaryPanelLevels()
     }
 
+    private func openSetupWizard(markCompletedWhenFinished: Bool) {
+        let targetScreen = settingsController?.activeWindow?.screen ?? launcherController?.currentPanelScreen
+        if launcherController?.isPanelVisible == true {
+            launcherController?.hide(restorePreviousApp: false)
+        }
+        onboardingController?.show(preferredScreen: targetScreen, markCompletedWhenFinished: markCompletedWhenFinished)
+        syncActivationPolicy()
+    }
+
     @objc func toggleLauncherFromMenu(_ sender: Any?) {
         launcherController?.toggle()
     }
@@ -424,7 +478,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func wireGestureCallbacks() {
         gestureEngine.onTriggerGesture = { [weak self] gesture in
             guard let self, let launcher = self.launcherController else { return }
-            HapticFeedback.perform(.alignment, enabled: self.store.preferences.appearance.hapticFeedbackEnabled)
+            let hapticsOn = self.store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+            HapticFeedback.perform(.alignment, enabled: hapticsOn)
             if gesture.isToggle {
                 launcher.toggle()
             } else if gesture.opensLauncher {
@@ -440,20 +495,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         gestureEngine.onHotCornerTriggered = { [weak self] _ in
             guard let self, let launcher = self.launcherController else { return }
-            HapticFeedback.perform(.alignment, enabled: self.store.preferences.appearance.hapticFeedbackEnabled)
+            let hapticsOn = self.store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+            HapticFeedback.perform(.alignment, enabled: hapticsOn)
             launcher.toggle()
         }
 
         gestureEngine.onHardwareLaunchpadKeyTriggered = { [weak self] in
             guard let self, let launcher = self.launcherController else { return }
-            HapticFeedback.perform(.alignment, enabled: self.store.preferences.appearance.hapticFeedbackEnabled)
+            let hapticsOn = self.store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+            HapticFeedback.perform(.alignment, enabled: hapticsOn)
             launcher.toggle()
         }
 
         gestureEngine.onInteractivePinch = { [weak self] phase, triggered in
             guard let self, let launcher = self.launcherController else { return }
             if case .ended(_, true, _) = phase, triggered != nil {
-                HapticFeedback.perform(.alignment, enabled: self.store.preferences.appearance.hapticFeedbackEnabled)
+                let hapticsOn = self.store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+                HapticFeedback.perform(.alignment, enabled: hapticsOn)
             }
             launcher.handleInteractivePinch(phase: phase)
         }
@@ -479,6 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let prefs = store.preferences
         let shouldShowInDock = prefs.visibilityMode.showsDockIcon
             || (store.isSettingsWindowOpen && prefs.showSettingsInDockWhenOpen)
+            || (onboardingController?.isVisible == true)
         let targetPolicy: NSApplication.ActivationPolicy = shouldShowInDock ? .regular : .accessory
         if NSApp.activationPolicy() != targetPolicy {
             NSApp.setActivationPolicy(targetPolicy)
@@ -510,10 +569,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if prev == nil || prev?.gestures != prefs.gestures {
-            gestureEngine.configure(with: prefs.gestures) { [weak self] in
+        PowerStateMonitor.shared.update(
+            settings: prefs.batterySaver,
+            defaultIdleTrimMinutes: prefs.idleMemoryTrimMinutes
+        )
+
+        let pauseHotCorners = PowerStateMonitor.shared.effectiveProfile.pauseHotCorners
+        if prev == nil || prev?.gestures != prefs.gestures || pauseHotCorners != lastPauseHotCorners {
+            lastPauseHotCorners = pauseHotCorners
+            gestureEngine.configure(
+                with: prefs.gestures,
+                pauseHotCorners: pauseHotCorners
+            ) { [weak self] in
                 self?.launcherController?.isPanelVisible ?? false
             }
+        }
+
+        if prev?.enableNestedControlGlass != prefs.enableNestedControlGlass {
+            launcherController?.reapplyGlassAppearanceOnly()
         }
     }
 

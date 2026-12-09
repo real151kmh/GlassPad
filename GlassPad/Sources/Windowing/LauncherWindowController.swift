@@ -31,6 +31,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var appliedPresentationMode: PresentationMode?
     private(set) var isSettingsPreviewActive = false
     private var activeInteractivePinch: InteractivePinchDirection?
+    private var lastInteractivePinchVelocity: Double = 0
     private var currentVisualScale: CGFloat = 1.0
     private var isAnimatingOut = false
     private var isTransitioningMode = false
@@ -57,7 +58,22 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private static let scaleAnimationKey = "glasspad.scale"
     private static let opacityAnimationKey = "glasspad.opacity"
     private static let modeTransitionAnimationKey = "glasspad.modeTransition"
-    private static let proMotionFrameRate = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+
+    private static var perfDisplayLinkRange: CAFrameRateRange {
+        PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz
+            ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    }
+
+    static func closedEdgeScale(for mode: PresentationMode) -> CGFloat {
+        mode == .fullscreen ? 1.10 : 1.14
+    }
+
+    static func openScale(for openProgress: CGFloat, mode: PresentationMode) -> CGFloat {
+        let edge = closedEdgeScale(for: mode)
+        let clamped = min(max(openProgress, 0.0), 1.0)
+        return edge + (1.0 - edge) * clamped
+    }
 
     /// Dynamic floating height should only compact while a search query is actively filtering results.
     static func shouldApplyDynamicSearchHeight(isSearchActive: Bool, preferenceEnabled: Bool) -> Bool {
@@ -133,6 +149,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         ensurePanelCreated()
         applyGlassAppearance()
         panel?.contentView?.layoutSubtreeIfNeeded()
+        glassContainer?.setBackdropActive(false)
     }
 
     func restoreFocusIfVisible() {
@@ -189,8 +206,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         let hasExternal = NSScreen.screens.count > 1 || (targetScreen != nil && !isBuiltInDisplay(targetScreen))
         store.evaluateAutoSwitchSpace(hasExternalDisplay: hasExternal, activeDisplayKey: key)
 
-        applyPresentationConfiguration(for: targetScreen, animateFrame: false)
+        let mode = effectivePresentationMode(for: targetScreen)
+        let expectedFrame: NSRect = switch mode {
+        case .floating:
+            resolvedFloatingFrame(on: targetScreen)
+        case .fullscreen:
+            targetScreen?.frame ?? NSRect(origin: .zero, size: defaultFloatingSize)
+        }
+        if appliedPresentationMode != mode || panel.frame != expectedFrame {
+            applyPresentationConfiguration(for: targetScreen, animateFrame: false)
+        }
         applyGlassAppearance()
+        glassContainer?.setBackdropActive(true)
 
         let token = UUID()
         animationToken = token
@@ -204,27 +231,51 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             self?.store.prewarmIconsIfNeeded()
         }
 
-        let mode = effectivePresentationMode(for: targetScreen)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let accessibilityReduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let batteryReduceAnimations = PowerStateMonitor.shared.effectiveProfile.reduceAnimations
 
-        if reduceMotion {
+        if accessibilityReduceMotion {
             frameAnimator.cancel(invokeCompletion: false)
             alphaAnimator.cancel(invokeCompletion: false)
+            setZoomRasterization(false, on: panel)
             applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
             onPresentationStateChanged()
             return
         }
 
+        if batteryReduceAnimations {
+            frameAnimator.cancel(invokeCompletion: false)
+            alphaAnimator.cancel(invokeCompletion: false)
+            setZoomRasterization(false, on: panel)
+            let startAlpha: CGFloat = panel.isVisible ? panel.alphaValue : 0.0
+            applyVisualState(alpha: startAlpha, scale: 1.0, on: panel)
+            orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+            onPresentationStateChanged()
+            alphaAnimator.animate(
+                window: panel,
+                from: startAlpha,
+                to: 1.0,
+                duration: 0.10,
+                easeIn: false,
+                completion: { [weak self] in
+                    guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
+                    self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
+                    panel.invalidateShadow()
+                }
+            )
+            return
+        }
+
         if wasHiddenOrAnimatingOut {
             let startAlpha: CGFloat = panel.isVisible ? panel.alphaValue : 0.0
-            let edgeScale: CGFloat = mode == .fullscreen ? 1.022 : 0.95
+            let edgeScale = Self.closedEdgeScale(for: mode)
             let startScale: CGFloat = panel.isVisible ? currentVisualScale : edgeScale
 
             alphaAnimator.cancel(invokeCompletion: false)
+            setZoomRasterization(true, on: panel)
             applyVisualState(alpha: startAlpha, scale: startScale, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
-            refreshBooster.boost(for: 0.35, on: panel)
             startPerfDisplayLinkIfEnabled()
             onPresentationStateChanged()
 
@@ -232,7 +283,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 window: panel,
                 from: startAlpha,
                 to: 1.0,
-                duration: 0.19,
+                duration: 0.18,
                 easeIn: false,
                 onProgress: { [weak self, weak panel] eased in
                     guard let self, let panel, self.animationToken == token, !self.isAnimatingOut else { return }
@@ -241,11 +292,13 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 }
             ) { [weak self] in
                 guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
+                self.setZoomRasterization(false, on: panel)
                 self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
                 panel.invalidateShadow()
             }
         } else {
             alphaAnimator.cancel(invokeCompletion: false)
+            setZoomRasterization(false, on: panel)
             applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
             onPresentationStateChanged()
@@ -292,8 +345,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         scheduleIdleMemoryTrim()
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reduceMotion {
+        let accessibilityReduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let batteryReduceAnimations = PowerStateMonitor.shared.effectiveProfile.reduceAnimations
+        if accessibilityReduceMotion {
             finishOrderOut(panel: panel, restoreApp: appToRestore)
             return
         }
@@ -302,18 +356,24 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         let mode = currentPresentationMode
         let startAlpha = panel.alphaValue
         let startScale = currentVisualScale
-        let targetScale: CGFloat = mode == .fullscreen ? 1.02 : 0.95
+        let targetScale: CGFloat = batteryReduceAnimations ? 1.0 : Self.closedEdgeScale(for: mode)
+        let duration: CFTimeInterval = batteryReduceAnimations ? 0.10 : 0.14
+        if !batteryReduceAnimations {
+            setZoomRasterization(true, on: panel)
+        }
 
         alphaAnimator.animate(
             window: panel,
             from: startAlpha,
             to: 0.0,
-            duration: 0.14,
+            duration: duration,
             easeIn: true,
             onProgress: { [weak self, weak panel] eased in
                 guard let self, let panel, self.animationToken == token, self.isAnimatingOut else { return }
-                let scale = startScale + (targetScale - startScale) * eased
-                self.applyLayerScale(scale, on: panel)
+                if !batteryReduceAnimations {
+                    let scale = startScale + (targetScale - startScale) * eased
+                    self.applyLayerScale(scale, on: panel)
+                }
             }
         ) { [weak self] in
             guard let self, self.animationToken == token, let panel = self.panel else { return }
@@ -326,17 +386,20 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         let clamped = min(max(progress, 0.0), 1.0)
         let mode = currentPresentationMode
         let alpha = CGFloat(1.0 - clamped * 0.25)
-        let scale = openScale(for: 1.0 - clamped * 0.45, mode: mode)
+        let scale = Self.openScale(for: CGFloat(1.0 - clamped * 0.45), mode: mode)
         alphaAnimator.cancel(invokeCompletion: false)
+        setZoomRasterization(true, on: panel)
         applyVisualState(alpha: alpha, scale: scale, on: panel)
     }
 
     func handleInteractivePinch(phase: InteractivePinchPhase) {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
 
         switch phase {
-        case .changed(let direction, let progress, _):
+        case .changed(let direction, let progress, let velocity):
             let clamped = CGFloat(min(max(progress, 0.0), 1.0))
+            lastInteractivePinchVelocity = velocity
 
             switch direction {
             case .opening:
@@ -363,18 +426,27 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     let hasExternal = NSScreen.screens.count > 1 || (targetScreen != nil && !isBuiltInDisplay(targetScreen))
                     store.evaluateAutoSwitchSpace(hasExternalDisplay: hasExternal, activeDisplayKey: key)
 
-                    applyPresentationConfiguration(for: targetScreen, animateFrame: false)
+                    let mode = effectivePresentationMode(for: targetScreen)
+                    let expectedFrame: NSRect = switch mode {
+                    case .floating:
+                        resolvedFloatingFrame(on: targetScreen)
+                    case .fullscreen:
+                        targetScreen?.frame ?? NSRect(origin: .zero, size: defaultFloatingSize)
+                    }
+                    if appliedPresentationMode != mode || panel.frame != expectedFrame {
+                        applyPresentationConfiguration(for: targetScreen, animateFrame: false)
+                    }
                     applyGlassAppearance()
+                    glassContainer?.setBackdropActive(true)
 
-                    store.isVisible = true
                     gestureEngine.setLauncherOpen(false)
                     Task { @MainActor [weak self] in
                         self?.store.prewarmIconsIfNeeded()
                     }
 
                     panel.ignoresMouseEvents = true
-                    let mode = effectivePresentationMode(for: targetScreen)
-                    let initialScale = reduceMotion ? 1.0 : openScale(for: clamped, mode: mode)
+                    setZoomRasterization(!reduceMotion, on: panel)
+                    let initialScale = reduceMotion ? 1.0 : Self.openScale(for: clamped, mode: mode)
                     applyVisualState(alpha: clamped, scale: initialScale, on: panel)
                     orderPanelOnShow(panel, mode: mode, forSettingsPreview: false, deferKeyFocus: true)
                     startPerfDisplayLinkIfEnabled()
@@ -383,8 +455,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
                 guard let panel else { return }
                 let mode = currentPresentationMode
-                refreshBooster.boost(for: 0.25, on: panel)
-                let scale = reduceMotion ? 1.0 : openScale(for: clamped, mode: mode)
+                let scale = reduceMotion ? 1.0 : Self.openScale(for: clamped, mode: mode)
                 applyVisualState(alpha: clamped, scale: scale, on: panel)
 
             case .closing:
@@ -395,17 +466,19 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     isAnimatingOut = false
                     activeInteractivePinch = .closing
                     panel.ignoresMouseEvents = true
+                    setZoomRasterization(!reduceMotion, on: panel)
                 }
                 let openProgress = 1.0 - clamped
                 let mode = currentPresentationMode
-                refreshBooster.boost(for: 0.25, on: panel)
-                let scale = reduceMotion ? 1.0 : openScale(for: openProgress, mode: mode)
+                let scale = reduceMotion ? 1.0 : Self.openScale(for: openProgress, mode: mode)
                 applyVisualState(alpha: openProgress, scale: scale, on: panel)
             }
 
         case .ended(let direction, let completed, _):
             let wasInteractiveDirection = activeInteractivePinch
+            let capturedVelocity = lastInteractivePinchVelocity
             activeInteractivePinch = nil
+            lastInteractivePinchVelocity = 0
 
             let shouldRemainOpen = (direction == .opening && completed) || (direction == .closing && !completed)
 
@@ -435,6 +508,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if shouldRemainOpen {
                 isAnimatingOut = false
                 lastShowUptime = ProcessInfo.processInfo.systemUptime
+                glassContainer?.setBackdropActive(true)
                 store.isVisible = true
                 gestureEngine.setLauncherOpen(true)
                 panel.ignoresMouseEvents = false
@@ -446,14 +520,16 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 let startAlpha = panel.alphaValue
                 let startScale = currentVisualScale
                 if reduceMotion {
+                    setZoomRasterization(false, on: panel)
                     applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
                     panel.invalidateShadow()
                     onPresentationStateChanged()
                     return
                 }
 
-                let duration = max(0.08, 0.17 * Double(max(0.0, 1.0 - startAlpha)))
-                refreshBooster.boost(for: duration + 0.1, on: panel)
+                let velocityBoost = min(0.06, abs(capturedVelocity) * 0.012)
+                let duration = max(0.06, 0.17 * Double(max(0.0, 1.0 - startAlpha)) - velocityBoost)
+                setZoomRasterization(true, on: panel)
                 alphaAnimator.animate(
                     window: panel,
                     from: startAlpha,
@@ -467,6 +543,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     }
                 ) { [weak self] in
                     guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
+                    self.setZoomRasterization(false, on: panel)
                     self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
                     panel.invalidateShadow()
                     self.onPresentationStateChanged()
@@ -495,9 +572,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
                 let startAlpha = panel.alphaValue
                 let startScale = currentVisualScale
-                let targetScale = interactiveEdgeScale(for: mode)
-                let duration = max(0.07, 0.14 * Double(max(0.0, startAlpha)))
-                refreshBooster.boost(for: duration + 0.1, on: panel)
+                let targetScale = Self.closedEdgeScale(for: mode)
+                let velocityBoost = min(0.05, abs(capturedVelocity) * 0.012)
+                let duration = max(0.06, 0.14 * Double(max(0.0, startAlpha)) - velocityBoost)
+                setZoomRasterization(true, on: panel)
                 alphaAnimator.animate(
                     window: panel,
                     from: startAlpha,
@@ -589,10 +667,16 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
         isTransitioningMode = true
         panel.setFrame(targetFrame, display: true)
         isTransitioningMode = false
-        glassContainer?.configure(appearance: store.preferences.appearance, isFullscreen: mode == .fullscreen, screen: targetScreen)
+        glassContainer?.configure(
+            appearance: store.preferences.appearance,
+            isFullscreen: mode == .fullscreen,
+            screen: targetScreen,
+            simplifyBackdrop: PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
+        )
 
         if !animated || !isPanelVisible || reduceMotion {
             applyLayerScale(1.0, on: panel)
@@ -645,6 +729,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         saveFloatingFrameIfNeeded(includeHeightWhenDynamic: false)
     }
 
+    func updateIdleMemoryTrimSchedule() {
+        guard !isPanelVisible else { return }
+        scheduleIdleMemoryTrim()
+    }
+
     func centerFloatingWindow(animated: Bool = true, preferredScreen: NSScreen? = nil) {
         guard store.preferences.presentationMode == .floating else { return }
         let targetScreen = preferredScreen ?? panel?.screen ?? screenContainingMouseCursor() ?? NSScreen.main ?? NSScreen.screens.first
@@ -662,7 +751,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             isSnappingToCenter = true
             refreshBooster.boost(for: 0.35, on: panel)
 
-            HapticFeedback.perform(.alignment, enabled: store.preferences.appearance.hapticFeedbackEnabled)
+            HapticFeedback.perform(
+                .alignment,
+                enabled: store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+            )
             snapGuideOverlay.hideImmediately(animated: false)
             store.showTransientUndoToast("Window centered")
 
@@ -719,7 +811,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         if evaluation.isArmed {
             if armedSnapTargetFrame == nil {
-                HapticFeedback.perform(.alignment, enabled: store.preferences.appearance.hapticFeedbackEnabled)
+                HapticFeedback.perform(
+                    .alignment,
+                    enabled: store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+                )
             }
             armedSnapTargetFrame = evaluation.targetFrame
             snapGuideOverlay.showPreview(
@@ -771,7 +866,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         if let targetFrame {
             isSnappingToCenter = true
             refreshBooster.boost(for: 0.40, on: panel)
-            HapticFeedback.perform(.alignment, enabled: store.preferences.appearance.hapticFeedbackEnabled)
+            HapticFeedback.perform(
+                .alignment,
+                enabled: store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
+            )
             frameAnimator.animate(window: panel, to: targetFrame, duration: 0.19) { [weak self] in
                 guard let self else { return }
                 self.isSnappingToCenter = false
@@ -961,22 +1059,15 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         isAnimatingOut = false
         dynamicBaseFloatingFrame = nil
         stopPerfDisplayLinkAndFlush()
+        setZoomRasterization(false, on: panel)
         panel.alphaValue = 0.0
         panel.orderOut(nil)
         CATransaction.flush()
         applyLayerScale(1.0, on: panel)
+        glassContainer?.setBackdropActive(false)
         store.resetTransientStateOnClose()
         onPresentationStateChanged()
         restoreApp?.activate()
-    }
-
-    private func interactiveEdgeScale(for mode: PresentationMode) -> CGFloat {
-        mode == .fullscreen ? 1.08 : 0.90
-    }
-
-    private func openScale(for openProgress: CGFloat, mode: PresentationMode) -> CGFloat {
-        let edge = interactiveEdgeScale(for: mode)
-        return edge + (1.0 - edge) * min(max(openProgress, 0.0), 1.0)
     }
 
     private func applyVisualState(alpha: CGFloat, scale: CGFloat, on panel: LauncherPanel) {
@@ -984,20 +1075,41 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         applyLayerScale(scale, on: panel)
     }
 
+    private func setZoomRasterization(_ enabled: Bool, on panel: LauncherPanel) {
+        guard let layer = hostingView?.layer else { return }
+        let scale = max(1.0, panel.screen?.backingScaleFactor ?? panel.backingScaleFactor)
+        layer.shouldRasterize = enabled
+        layer.rasterizationScale = scale
+    }
+
     private func applyLayerScale(_ scale: CGFloat, on panel: LauncherPanel) {
         currentVisualScale = scale
-        guard let layer = panel.contentView?.layer else { return }
-        layer.removeAnimation(forKey: Self.scaleAnimationKey)
-        layer.removeAnimation(forKey: Self.opacityAnimationKey)
-        layer.removeAnimation(forKey: Self.modeTransitionAnimationKey)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.anchorPoint = CGPoint(x: 0, y: 0)
-        layer.position = .zero
-        layer.opacity = 1.0
-        layer.transform = abs(scale - 1.0) < 0.0005
+        let scaleIdentity = abs(scale - 1.0) < 0.0005
+        let transform = scaleIdentity
             ? CATransform3DIdentity
             : centeredScaleTransform(scale: scale, size: panel.frame.size)
+
+        let scaleHostingOnly = (currentPresentationMode == .floating)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+
+        if let hostingLayer = hostingView?.layer {
+            hostingLayer.removeAnimation(forKey: Self.scaleAnimationKey)
+            hostingLayer.anchorPoint = CGPoint(x: 0, y: 0)
+            hostingLayer.position = .zero
+            hostingLayer.transform = scaleHostingOnly ? transform : CATransform3DIdentity
+        }
+
+        if let containerLayer = panel.contentView?.layer {
+            containerLayer.removeAnimation(forKey: Self.scaleAnimationKey)
+            containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
+            containerLayer.removeAnimation(forKey: Self.modeTransitionAnimationKey)
+            containerLayer.anchorPoint = CGPoint(x: 0, y: 0)
+            containerLayer.position = .zero
+            containerLayer.opacity = 1.0
+            containerLayer.transform = scaleHostingOnly ? CATransform3DIdentity : transform
+        }
+
         CATransaction.commit()
     }
 
@@ -1038,7 +1150,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         perfLastTimestamp = 0
         perfDeltasMs.removeAll(keepingCapacity: true)
         let link = panel.displayLink(target: self, selector: #selector(handlePerfDisplayLink(_:)))
-        link.preferredFrameRateRange = Self.proMotionFrameRate
+        link.preferredFrameRateRange = Self.perfDisplayLinkRange
         link.add(to: .main, forMode: .common)
         perfDisplayLink = link
     }
@@ -1081,9 +1193,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
     private func scheduleIdleMemoryTrim() {
         idleMemoryTrimTask?.cancel()
-        let minutes = max(1, store.preferences.idleMemoryTrimMinutes)
+        let trimSeconds = max(30, PowerStateMonitor.shared.effectiveProfile.memoryTrimSeconds)
         idleMemoryTrimTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(minutes * 60))
+            try? await Task.sleep(for: .seconds(trimSeconds))
             guard !Task.isCancelled, let self, !self.isPanelVisible else { return }
             await self.store.trimIdleIconMemory()
         }
@@ -1226,7 +1338,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         glassContainer?.configure(
             appearance: store.preferences.appearance,
             isFullscreen: effectiveMode == .fullscreen,
-            screen: targetScreen
+            screen: targetScreen,
+            simplifyBackdrop: PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
         )
     }
 

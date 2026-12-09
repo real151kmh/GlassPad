@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct AdvancedSettingsTab: View {
     @Bindable var store: GlassPadStore
     @Bindable var gestureEngine: GestureEngine
+    let onOpenSetupWizard: @MainActor () -> Void
     let showBanner: (String, Bool) -> Void
 
     @State private var showResetLayoutConfirm = false
@@ -114,9 +115,8 @@ struct AdvancedSettingsTab: View {
                     }
                 }
 
-                Button("Show Welcome Guide on Next Open") {
-                    store.updatePreferences { $0.hasCompletedOnboarding = false }
-                    showBanner("Welcome guide will appear next time GlassPad opens.", false)
+                Button("Open First-Time Setup…") {
+                    onOpenSetupWizard()
                 }
             }
 
@@ -135,6 +135,8 @@ struct AdvancedSettingsTab: View {
                         value: ByteCountFormatter.string(fromByteCount: Int64(cacheSizeBytes), countStyle: .file)
                     )
                     LabeledContent("Gesture Permissions", value: gestureEngine.permissionStatusLabel)
+                    LabeledContent("Gesture Tap Mode", value: gestureEngine.tapAccessMode.rawValue)
+                    LabeledContent("Power Profile", value: PowerStateMonitor.shared.effectiveProfile.reasonLabel)
 
                     HStack(spacing: 8) {
                         Button("Rebuild Index") {
@@ -295,8 +297,8 @@ struct AboutSettingsTab: View {
     @State private var showWhatsNew = false
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "13"
         let copyright = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "© 2026 151kmh. All rights reserved."
 
         return VStack(spacing: 14) {

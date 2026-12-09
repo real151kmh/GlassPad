@@ -281,7 +281,12 @@ final class AuxiliaryPanelLevelCoordinator {
 @MainActor
 final class CenterSnapGuideOverlay {
     private static let bloomAnimKey = "glasspad.snap.bloom"
-    private static let proMotionRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+
+    private static var preferredAnimationRange: CAFrameRateRange {
+        PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz
+            ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    }
 
     private var previewPanel: NSPanel?
     private var cardContainer: NSView?
@@ -353,7 +358,7 @@ final class CenterSnapGuideOverlay {
             anim.toValue = NSValue(caTransform3D: CATransform3DIdentity)
             anim.duration = 0.16
             anim.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.3, 1.0)
-            anim.preferredFrameRateRange = Self.proMotionRange
+            anim.preferredFrameRateRange = Self.preferredAnimationRange
             layer.add(anim, forKey: Self.bloomAnimKey)
         }
 
@@ -403,7 +408,7 @@ final class CenterSnapGuideOverlay {
             anim.toValue = NSValue(caTransform3D: targetTransform)
             anim.duration = 0.14
             anim.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 1.0, 1.0)
-            anim.preferredFrameRateRange = Self.proMotionRange
+            anim.preferredFrameRateRange = Self.preferredAnimationRange
             layer.add(anim, forKey: Self.bloomAnimKey)
         }
 
@@ -428,7 +433,12 @@ final class CenterSnapGuideOverlay {
         let boundsRect = NSRect(origin: .zero, size: size)
         cardContainer.frame = boundsRect
 
+        let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let simplify = reduceTransparency || PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
+
         blurView.frame = boundsRect
+        blurView.isHidden = simplify
+        blurView.state = simplify ? .inactive : .active
         blurView.layer?.cornerRadius = cornerRadius
         blurView.layer?.cornerCurve = .continuous
         blurView.layer?.masksToBounds = true
@@ -542,52 +552,14 @@ final class CenterSnapGuideOverlay {
     }
 }
 
-/// Keeps ProMotion displays locked at 120Hz during active trackpad scrolling, window drags, and UI transitions without idle CPU load.
+/// Adaptive refresh helper; native `NSScrollView` drives ProMotion organically without forcing GPU clocks to 120Hz.
 @MainActor
 final class ProMotionRefreshBooster: NSObject {
-    private static let highRefreshRange = CAFrameRateRange(minimum: 120, maximum: 120, preferred: 120)
-
-    private weak var window: NSWindow?
-    private var displayLink: CADisplayLink?
-    private var deadlineUptime: TimeInterval = 0
-
     func boost(for duration: TimeInterval, on window: NSWindow?) {
-        guard let window, duration > 0 else { return }
-        let targetDeadline = ProcessInfo.processInfo.systemUptime + duration
-        deadlineUptime = max(deadlineUptime, targetDeadline)
-
-        if displayLink != nil && self.window === window {
-            return
-        }
-
-        stop(resetDeadline: false)
-        self.window = window
-        let link = window.displayLink(target: self, selector: #selector(handleTick(_:)))
-        link.preferredFrameRateRange = Self.highRefreshRange
-        link.add(to: .main, forMode: .common)
-        self.displayLink = link
+        // Intentional no-op: pinning a background CADisplayLink to 120Hz spikes GPU utilization >30% on M-series Macs.
     }
 
-    func stop() {
-        stop(resetDeadline: true)
-    }
-
-    private func stop(resetDeadline: Bool) {
-        if let link = displayLink {
-            link.invalidate()
-            displayLink = nil
-        }
-        window = nil
-        if resetDeadline {
-            deadlineUptime = 0
-        }
-    }
-
-    @objc private func handleTick(_ link: CADisplayLink) {
-        if ProcessInfo.processInfo.systemUptime >= deadlineUptime {
-            stop()
-        }
-    }
+    func stop() {}
 }
 
 /// Tracks active `.scrollWheel` gestures so grid tiles suppress expensive hover-enter animations during fast scrolling.
@@ -610,7 +582,11 @@ enum LiveScrollGate {
 /// 120Hz ProMotion `CADisplayLink` window frame animator replacing AppKit's 60Hz-capped `NSWindow.animator()`.
 @MainActor
 final class DisplayLinkWindowFrameAnimator: NSObject {
-    private static let proMotionRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+    private static var adaptiveFrameRateRange: CAFrameRateRange {
+        PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz
+            ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    }
 
     private weak var window: NSWindow?
     private var displayLink: CADisplayLink?
@@ -632,6 +608,7 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
         cancel(invokeCompletion: false)
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
         if reduceMotion || duration <= 0.01 {
             window.setFrame(targetFrame, display: true)
             completion?()
@@ -662,7 +639,7 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
         self.isAnimating = true
 
         let link = window.displayLink(target: self, selector: #selector(handleTick(_:)))
-        link.preferredFrameRateRange = Self.proMotionRange
+        link.preferredFrameRateRange = Self.adaptiveFrameRateRange
         link.add(to: .main, forMode: .common)
         self.displayLink = link
     }
@@ -730,7 +707,11 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
 /// 120Hz ProMotion `CADisplayLink` window alpha animator preventing WindowServer glass ghosting during open/close/mode fades.
 @MainActor
 final class DisplayLinkWindowAlphaAnimator: NSObject {
-    private static let proMotionRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+    private static var adaptiveFrameRateRange: CAFrameRateRange {
+        PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz
+            ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            : CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    }
 
     private weak var window: NSWindow?
     private var displayLink: CADisplayLink?
@@ -773,7 +754,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         self.completion = completion
 
         let link = window.displayLink(target: self, selector: #selector(handleTick(_:)))
-        link.preferredFrameRateRange = Self.proMotionRange
+        link.preferredFrameRateRange = Self.adaptiveFrameRateRange
         link.add(to: .main, forMode: .common)
         self.displayLink = link
     }

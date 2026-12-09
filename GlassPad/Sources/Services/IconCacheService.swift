@@ -80,11 +80,14 @@ actor IconCacheService {
         }
     }
 
-    private let memoryCapacity = 360
+    private nonisolated static let nativeBitmapInfo: UInt32 = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+
+    private let memoryCapacity = 500
     private let maxDiskBytes: UInt64 = 96 * 1024 * 1024
     private let maxCustomIconInputBytes = 10 * 1024 * 1024
+    private var writesSinceLastPrune = 0
 
-    private let fastCache = SendableCGImageCache(countLimit: 450, totalCostLimit: 128 * 1024 * 1024)
+    private let fastCache = SendableCGImageCache(countLimit: 600, totalCostLimit: 128 * 1024 * 1024)
     private var memoryCache: [String: CGImage] = [:]
     private var lruOrder: [String] = []
     private(set) var lastTrimDate: Date?
@@ -136,11 +139,22 @@ actor IconCacheService {
         for apps: [AppItem],
         baseOptions: IconRenderOptions,
         customizationsByAppID: [String: AppCustomization]
-    ) {
+    ) async {
+        var renderedCount = 0
         for app in apps {
             var opts = baseOptions
             opts.customOverride = customizationsByAppID[app.id]?.customIcon
-            _ = icon(for: app, options: opts)
+            if fastCache.object(forKey: Self.memoryCacheKey(for: app, options: opts)) == nil {
+                _ = icon(for: app, options: opts)
+                renderedCount += 1
+                if renderedCount % 6 == 0 {
+                    await Task.yield()
+                }
+            }
+        }
+        if writesSinceLastPrune > 0 {
+            writesSinceLastPrune = 0
+            pruneDiskCacheIfNeeded()
         }
     }
 
@@ -177,7 +191,11 @@ actor IconCacheService {
         let finalImage = applyAppearanceTreatment(to: baseImage, options: options) ?? baseImage
         storeInMemory(finalImage, forKey: memKey)
         savePNGToDisk(finalImage, at: diskURL)
-        pruneDiskCacheIfNeeded()
+        writesSinceLastPrune += 1
+        if writesSinceLastPrune >= 32 {
+            writesSinceLastPrune = 0
+            pruneDiskCacheIfNeeded()
+        }
         return finalImage
     }
 
@@ -435,7 +453,7 @@ actor IconCacheService {
                   bitsPerComponent: 8,
                   bytesPerRow: size * 4,
                   space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  bitmapInfo: nativeBitmapInfo
               ) else {
             return nil
         }
@@ -454,7 +472,7 @@ actor IconCacheService {
                   bitsPerComponent: 8,
                   bytesPerRow: pixelSize * 4,
                   space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  bitmapInfo: nativeBitmapInfo
               ) else {
             return nil
         }
@@ -491,7 +509,7 @@ actor IconCacheService {
                   bitsPerComponent: 8,
                   bytesPerRow: pixelSize * 4,
                   space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  bitmapInfo: Self.nativeBitmapInfo
               ) else {
             return nil
         }
@@ -561,7 +579,7 @@ actor IconCacheService {
                   bitsPerComponent: 8,
                   bytesPerRow: size * 4,
                   space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  bitmapInfo: Self.nativeBitmapInfo
               ) else {
             return source
         }
@@ -642,7 +660,7 @@ actor IconCacheService {
                   bitsPerComponent: 8,
                   bytesPerRow: size * 4,
                   space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                  bitmapInfo: Self.nativeBitmapInfo
               ) else {
             return nil
         }
@@ -658,7 +676,11 @@ actor IconCacheService {
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             return nil
         }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        let decodeOptions = [
+            kCGImageSourceShouldCache: true,
+            kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary
+        return CGImageSourceCreateImageAtIndex(source, 0, decodeOptions)
     }
 
     private func savePNGToDisk(_ image: CGImage, at url: URL) {

@@ -343,32 +343,36 @@ final class WindowZOrderAndPagingTests: XCTestCase {
     @MainActor
     func testChangelogCoversFullZeroBetaToOneZeroTimeline() {
         let log = WhatsNewSheet.fullChangelog
-        XCTAssertEqual(log.count, 12)
-        XCTAssertEqual(log.first?.version, "1.1.0")
-        XCTAssertEqual(log.first?.build, 12)
+        XCTAssertEqual(log.count, 13)
+        XCTAssertEqual(log.first?.version, "1.2.0")
+        XCTAssertEqual(log.first?.build, 13)
         XCTAssertEqual(log.first?.channel, .stable)
         XCTAssertEqual(log.first?.isBeta, false)
         XCTAssertEqual(log.first?.isPrerelease, false)
 
-        XCTAssertEqual(log[1].version, "1.0.0")
-        XCTAssertEqual(log[1].build, 11)
+        XCTAssertEqual(log[1].version, "1.1.0")
+        XCTAssertEqual(log[1].build, 12)
         XCTAssertEqual(log[1].channel, .stable)
-        XCTAssertFalse(log[1].isPrerelease)
 
-        XCTAssertEqual(log[2].version, "0.9.1-rc.2")
-        XCTAssertEqual(log[2].build, 10)
-        XCTAssertEqual(log[2].channel, .releaseCandidate)
-        XCTAssertTrue(log[2].isPrerelease)
+        XCTAssertEqual(log[2].version, "1.0.0")
+        XCTAssertEqual(log[2].build, 11)
+        XCTAssertEqual(log[2].channel, .stable)
+        XCTAssertFalse(log[2].isPrerelease)
 
-        XCTAssertEqual(log[3].version, "0.9.0-rc.1")
-        XCTAssertEqual(log[3].build, 9)
+        XCTAssertEqual(log[3].version, "0.9.1-rc.2")
+        XCTAssertEqual(log[3].build, 10)
         XCTAssertEqual(log[3].channel, .releaseCandidate)
         XCTAssertTrue(log[3].isPrerelease)
 
+        XCTAssertEqual(log[4].version, "0.9.0-rc.1")
+        XCTAssertEqual(log[4].build, 9)
+        XCTAssertEqual(log[4].channel, .releaseCandidate)
+        XCTAssertTrue(log[4].isPrerelease)
+
         XCTAssertEqual(log.last?.version, "0.1.0-beta.1")
         XCTAssertEqual(log.last?.build, 1)
-        XCTAssertEqual(log.map(\.build), Array((1...12).reversed()))
-        XCTAssertTrue(log.dropFirst(4).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
+        XCTAssertEqual(log.map(\.build), Array((1...13).reversed()))
+        XCTAssertTrue(log.dropFirst(5).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
         XCTAssertTrue(log.allSatisfy { !$0.summary.isEmpty && !$0.changes.isEmpty })
     }
 
@@ -555,5 +559,51 @@ final class WindowZOrderAndPagingTests: XCTestCase {
         let reloaded = await cacheService.icon(for: app, options: opts)
         XCTAssertNotNil(reloaded)
         XCTAssertNotNil(cacheService.cachedIcon(for: app, options: opts))
+    }
+
+    func testPinchZoomScaleMonotonicallyZoomsOutOnOpenAndInOnClose() {
+        for mode in [PresentationMode.floating, PresentationMode.fullscreen] {
+            let atClosed = LauncherWindowController.openScale(for: 0.0, mode: mode)
+            let atMid = LauncherWindowController.openScale(for: 0.5, mode: mode)
+            let atOpen = LauncherWindowController.openScale(for: 1.0, mode: mode)
+            XCTAssertGreaterThan(atClosed, 1.0)
+            XCTAssertGreaterThan(atClosed, atMid)
+            XCTAssertGreaterThan(atMid, atOpen)
+            XCTAssertEqual(atOpen, 1.0, accuracy: 0.0001)
+        }
+    }
+
+    func testBatterySaverPolicyAndLegacyPreferencesBackwardCompatibility() throws {
+        var settings = BatterySaverSettings()
+        settings.mode = .off
+        let offProfile = BatterySaverPolicy.resolve(settings: settings, isLowPowerMode: true, isOnBattery: true, defaultIdleTrimMinutes: 5)
+        XCTAssertFalse(offProfile.isActive)
+        XCTAssertFalse(offProfile.simplifyGlassBackdrop)
+        XCTAssertEqual(offProfile.memoryTrimSeconds, 300)
+
+        settings.mode = .automatic
+        settings.activateOnBatteryPower = false
+        XCTAssertFalse(BatterySaverPolicy.resolve(settings: settings, isLowPowerMode: false, isOnBattery: true, defaultIdleTrimMinutes: 5).isActive)
+        let lpmActive = BatterySaverPolicy.resolve(settings: settings, isLowPowerMode: true, isOnBattery: false, defaultIdleTrimMinutes: 5)
+        XCTAssertTrue(lpmActive.isActive)
+        XCTAssertTrue(lpmActive.simplifyGlassBackdrop)
+        XCTAssertTrue(lpmActive.capFrameRateTo60Hz)
+        XCTAssertEqual(lpmActive.memoryTrimSeconds, 60)
+
+        settings.activateOnBatteryPower = true
+        let battActive = BatterySaverPolicy.resolve(settings: settings, isLowPowerMode: false, isOnBattery: true, defaultIdleTrimMinutes: 5)
+        XCTAssertTrue(battActive.isActive)
+        XCTAssertEqual(battActive.reasonLabel, "On Battery Power")
+
+        settings.mode = .on
+        let alwaysOn = BatterySaverPolicy.resolve(settings: settings, isLowPowerMode: false, isOnBattery: false, defaultIdleTrimMinutes: 5)
+        XCTAssertTrue(alwaysOn.isActive)
+        XCTAssertEqual(alwaysOn.reasonLabel, "Always On")
+
+        // Legacy JSON missing batterySaver & enableNestedControlGlass decodes cleanly
+        let legacyJSON = #"{"presentationMode":"floating","layoutMode":"continuous"}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(GlassPadPreferences.self, from: legacyJSON)
+        XCTAssertEqual(decoded.batterySaver, BatterySaverSettings())
+        XCTAssertFalse(decoded.enableNestedControlGlass)
     }
 }

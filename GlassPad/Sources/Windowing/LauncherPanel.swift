@@ -371,8 +371,7 @@ final class LauncherPanel: NSPanel {
     /// Leaves vertical grid scrolling completely native in Vertical Scroll mode,
     /// isolates category bar scrolling, and applies phase-gated 1-page-per-swipe physics in Paged mode.
     private func handleScrollWheelIfNeeded(_ event: NSEvent) -> Bool {
-        LiveScrollGate.markScrollActivity(holdSeconds: 0.16)
-        onScrollWheelActivity?()
+        LiveScrollGate.markScrollActivity(holdSeconds: 0.20)
 
         let dx = event.scrollingDeltaX
         let dy = event.scrollingDeltaY

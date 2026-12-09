@@ -230,7 +230,56 @@ struct HotKeyDescriptor: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Complete persisted user preferences for GlassPad (backward-compatible across 0.x beta and 1.0 JSON backups).
+/// Battery Saver activation mode.
+enum BatterySaverMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case off
+    case automatic
+    case on
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .off: return "Off"
+        case .automatic: return "Automatic"
+        case .on: return "On"
+        }
+    }
+}
+
+/// Granular power & GPU reduction options applied while Battery Saver is active.
+struct BatterySaverSettings: Codable, Equatable, Sendable {
+    var mode: BatterySaverMode = .automatic
+    var activateOnBatteryPower: Bool = false
+    var simplifyGlassBackdrop: Bool = true
+    var reduceAnimations: Bool = true
+    var capFrameRateTo60Hz: Bool = true
+    var disableHaptics: Bool = true
+    var aggressiveMemoryTrim: Bool = true
+    var pauseHotCornersOnBattery: Bool = false
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case mode, activateOnBatteryPower, simplifyGlassBackdrop, reduceAnimations
+        case capFrameRateTo60Hz, disableHaptics, aggressiveMemoryTrim, pauseHotCornersOnBattery
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = BatterySaverSettings()
+        mode = try c.decodeIfPresent(BatterySaverMode.self, forKey: .mode) ?? d.mode
+        activateOnBatteryPower = try c.decodeIfPresent(Bool.self, forKey: .activateOnBatteryPower) ?? d.activateOnBatteryPower
+        simplifyGlassBackdrop = try c.decodeIfPresent(Bool.self, forKey: .simplifyGlassBackdrop) ?? d.simplifyGlassBackdrop
+        reduceAnimations = try c.decodeIfPresent(Bool.self, forKey: .reduceAnimations) ?? d.reduceAnimations
+        capFrameRateTo60Hz = try c.decodeIfPresent(Bool.self, forKey: .capFrameRateTo60Hz) ?? d.capFrameRateTo60Hz
+        disableHaptics = try c.decodeIfPresent(Bool.self, forKey: .disableHaptics) ?? d.disableHaptics
+        aggressiveMemoryTrim = try c.decodeIfPresent(Bool.self, forKey: .aggressiveMemoryTrim) ?? d.aggressiveMemoryTrim
+        pauseHotCornersOnBattery = try c.decodeIfPresent(Bool.self, forKey: .pauseHotCornersOnBattery) ?? d.pauseHotCornersOnBattery
+    }
+}
+
+/// Complete persisted user preferences for GlassPad (backward-compatible across 0.x beta and 1.x JSON backups).
 struct GlassPadPreferences: Codable, Equatable, Sendable {
     var presentationMode: PresentationMode = .floating
     var layoutMode: LayoutMode = .continuous
@@ -262,6 +311,8 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
 
     var appearance: AppearanceSettings = AppearanceSettings()
     var gestures: GestureConfiguration = GestureConfiguration()
+    var batterySaver: BatterySaverSettings = BatterySaverSettings()
+    var enableNestedControlGlass: Bool = false
     var activeThemeProfileID: UUID?
 
     var customScanDirectories: [String] = []
@@ -358,7 +409,7 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         case floatingWindowRect, floatingWindowRectsByDisplay, displayProfiles
         case includeSystemSettingsInSearch, includeQuickCommandsInSearch, includeHiddenAppsInSearch, hasCompletedOnboarding
         case lastSeenWhatsNewVersion, tombstoneGraceHours, idleMemoryTrimMinutes, recentSearchQueries
-        case appearance, gestures, activeThemeProfileID, customScanDirectories
+        case appearance, gestures, batterySaver, enableNestedControlGlass, activeThemeProfileID, customScanDirectories
         case showSettingsInDockWhenOpen, directLaunchOpensSettings, dockShortcutPath
         case glassStyle, glassTintIntensity, glassTintColor
         case gridColumns, gridRows, iconSize, showLabels, labelLineLimit
@@ -394,6 +445,8 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         idleMemoryTrimMinutes = try c.decodeIfPresent(Int.self, forKey: .idleMemoryTrimMinutes) ?? d.idleMemoryTrimMinutes
         recentSearchQueries = try c.decodeIfPresent([String].self, forKey: .recentSearchQueries) ?? []
         gestures = try c.decodeIfPresent(GestureConfiguration.self, forKey: .gestures) ?? d.gestures
+        batterySaver = try c.decodeIfPresent(BatterySaverSettings.self, forKey: .batterySaver) ?? d.batterySaver
+        enableNestedControlGlass = try c.decodeIfPresent(Bool.self, forKey: .enableNestedControlGlass) ?? d.enableNestedControlGlass
         activeThemeProfileID = try c.decodeIfPresent(UUID.self, forKey: .activeThemeProfileID)
         customScanDirectories = try c.decodeIfPresent([String].self, forKey: .customScanDirectories) ?? []
         showSettingsInDockWhenOpen = try c.decodeIfPresent(Bool.self, forKey: .showSettingsInDockWhenOpen) ?? d.showSettingsInDockWhenOpen
@@ -446,6 +499,8 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         try c.encode(recentSearchQueries, forKey: .recentSearchQueries)
         try c.encode(appearance, forKey: .appearance)
         try c.encode(gestures, forKey: .gestures)
+        try c.encode(batterySaver, forKey: .batterySaver)
+        try c.encode(enableNestedControlGlass, forKey: .enableNestedControlGlass)
         try c.encodeIfPresent(activeThemeProfileID, forKey: .activeThemeProfileID)
         try c.encode(customScanDirectories, forKey: .customScanDirectories)
         try c.encode(showSettingsInDockWhenOpen, forKey: .showSettingsInDockWhenOpen)

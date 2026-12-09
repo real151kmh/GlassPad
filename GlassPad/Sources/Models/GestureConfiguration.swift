@@ -1,9 +1,36 @@
 import Foundation
 
+/// Action bucket organizing trackpad gestures cleanly in Settings and Setup.
+enum GestureActionGroup: String, CaseIterable, Identifiable, Sendable {
+    case open
+    case close
+    case toggle
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .open: return "Open GlassPad"
+        case .close: return "Close GlassPad"
+        case .toggle: return "Toggle GlassPad"
+        }
+    }
+
+    var gestures: [TrackpadGestureType] {
+        switch self {
+        case .open: return [.pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4]
+        case .close: return [.pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4]
+        case .toggle: return [.tap4, .doubleTap3]
+        }
+    }
+}
+
 /// Supported multi-touch trackpad gesture triggers.
 enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable, Hashable {
+    case pinchIn3
     case pinchIn4
     case pinchIn5
+    case pinchOut3Dismiss
     case pinchOutDismiss
     case tap4
     case doubleTap3
@@ -14,8 +41,10 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
 
     var displayName: String {
         switch self {
+        case .pinchIn3: return "3-Finger Pinch In (Open)"
         case .pinchIn4: return "4-Finger Pinch In (Open)"
         case .pinchIn5: return "5-Finger Pinch In (Open)"
+        case .pinchOut3Dismiss: return "3-Finger Pinch Out (Dismiss)"
         case .pinchOutDismiss: return "Pinch Out (Dismiss)"
         case .tap4: return "4-Finger Tap (Toggle)"
         case .doubleTap3: return "3-Finger Double Tap (Toggle)"
@@ -24,10 +53,44 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
         }
     }
 
+    var shortName: String {
+        switch self {
+        case .pinchIn3: return "Pinch 3 Fingers In"
+        case .pinchIn4: return "Pinch 4 Fingers In"
+        case .pinchIn5: return "Pinch 5 Fingers In"
+        case .pinchOut3Dismiss: return "Pinch 3 Fingers Out"
+        case .pinchOutDismiss: return "Pinch 4/5 Fingers Out"
+        case .tap4: return "4-Finger Tap"
+        case .doubleTap3: return "3-Finger Double Tap"
+        case .swipeDown4: return "4-Finger Swipe Down"
+        case .swipeUp4: return "4-Finger Swipe Up"
+        }
+    }
+
+    var actionGroup: GestureActionGroup {
+        switch self {
+        case .pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4:
+            return .open
+        case .pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4:
+            return .close
+        case .tap4, .doubleTap3:
+            return .toggle
+        }
+    }
+
+    var isSimplePreset: Bool {
+        switch self {
+        case .pinchIn3, .pinchIn4, .pinchIn5, .pinchOut3Dismiss, .pinchOutDismiss, .tap4:
+            return true
+        case .doubleTap3, .swipeDown4, .swipeUp4:
+            return false
+        }
+    }
+
     var symbolName: String {
         switch self {
-        case .pinchIn4, .pinchIn5: return "arrow.down.right.and.arrow.up.left"
-        case .pinchOutDismiss: return "arrow.up.left.and.arrow.down.right"
+        case .pinchIn3, .pinchIn4, .pinchIn5: return "arrow.down.right.and.arrow.up.left"
+        case .pinchOut3Dismiss, .pinchOutDismiss: return "arrow.up.left.and.arrow.down.right"
         case .tap4, .doubleTap3: return "hand.tap"
         case .swipeDown4: return "arrow.down.circle"
         case .swipeUp4: return "arrow.up.circle"
@@ -36,9 +99,9 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
 
     var opensLauncher: Bool {
         switch self {
-        case .pinchIn4, .pinchIn5, .swipeDown4:
+        case .pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4:
             return true
-        case .pinchOutDismiss, .swipeUp4:
+        case .pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4:
             return false
         case .tap4, .doubleTap3:
             return true

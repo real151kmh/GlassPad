@@ -9,6 +9,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let gestureEngine: GestureEngine
     private let onOpenLauncher: @MainActor () -> Void
     private let onCenterFloatingWindow: @MainActor () -> Void
+    private let onOpenSetupWizard: @MainActor () -> Void
     private let launcherStateProvider: @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, isSettingsPreview: Bool, screen: NSScreen?)
     private let onWindowStateChanged: @MainActor () -> Void
     private let onDidClose: @MainActor () -> Void
@@ -23,6 +24,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         gestureEngine: GestureEngine,
         onOpenLauncher: @escaping @MainActor () -> Void,
         onCenterFloatingWindow: @escaping @MainActor () -> Void = {},
+        onOpenSetupWizard: @escaping @MainActor () -> Void = {},
         launcherStateProvider: @escaping @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, isSettingsPreview: Bool, screen: NSScreen?) = { (nil, false, false, false, nil) },
         onWindowStateChanged: @escaping @MainActor () -> Void = {},
         onDidClose: @escaping @MainActor () -> Void = {}
@@ -32,6 +34,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.gestureEngine = gestureEngine
         self.onOpenLauncher = onOpenLauncher
         self.onCenterFloatingWindow = onCenterFloatingWindow
+        self.onOpenSetupWizard = onOpenSetupWizard
         self.launcherStateProvider = launcherStateProvider
         self.onWindowStateChanged = onWindowStateChanged
         self.onDidClose = onDidClose
@@ -73,14 +76,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             store: store,
             loginItemManager: loginItemManager,
             gestureEngine: gestureEngine,
+            powerState: PowerStateMonitor.shared,
             onOpenLauncher: onOpenLauncher,
-            onCenterFloatingWindow: onCenterFloatingWindow
+            onCenterFloatingWindow: onCenterFloatingWindow,
+            onOpenSetupWizard: onOpenSetupWizard
         )
         let hostingController = NSHostingController(rootView: settingsView)
 
         let state = launcherStateProvider()
         let created = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 630),
+            contentRect: NSRect(x: 0, y: 0, width: 820, height: 660),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
@@ -88,7 +93,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         created.title = "GlassPad Settings"
         created.titlebarAppearsTransparent = false
         created.toolbarStyle = .unified
-        created.minSize = NSSize(width: 680, height: 500)
+        created.minSize = NSSize(width: 740, height: 540)
         created.isReleasedWhenClosed = false
         created.contentViewController = hostingController
         created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]

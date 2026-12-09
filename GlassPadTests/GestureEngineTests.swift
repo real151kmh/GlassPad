@@ -371,5 +371,74 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(conflicts[3].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[4].isEnabledInMacOS, false)
         XCTAssertNil(conflicts[5].isEnabledInMacOS)
+        XCTAssertEqual(conflicts[4].destination, .trackpadPointClick)
+    }
+
+    func testThreeFingerPinchAndActionGroupingCoverage() {
+        // Every TrackpadGestureType belongs to exactly one GestureActionGroup
+        let grouped = GestureActionGroup.allCases.flatMap(\.gestures)
+        XCTAssertEqual(Set(grouped), Set(TrackpadGestureType.allCases))
+        XCTAssertEqual(grouped.count, TrackpadGestureType.allCases.count)
+
+        var analyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.enabledGestures = [.pinchIn3, .pinchOut3Dismiss]
+        config.sensitivity = 0.6
+
+        let spread3 = [
+            CGPoint(x: 0.25, y: 0.25),
+            CGPoint(x: 0.75, y: 0.25),
+            CGPoint(x: 0.50, y: 0.78),
+        ]
+        let slightlyIn3 = [
+            CGPoint(x: 0.27, y: 0.27),
+            CGPoint(x: 0.73, y: 0.27),
+            CGPoint(x: 0.50, y: 0.75),
+        ]
+        let pinched3 = [
+            CGPoint(x: 0.45, y: 0.44),
+            CGPoint(x: 0.55, y: 0.44),
+            CGPoint(x: 0.50, y: 0.55),
+        ]
+
+        // 3-finger pinch-in tracks interactively and triggers .pinchIn3
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.00, points: spread3), config: config, isLauncherOpen: false)
+        let midOpen = analyzer.process(frame: TouchFrame(timestamp: 1.08, points: slightlyIn3), config: config, isLauncherOpen: false)
+        if case .changed(let dir, let progress, _) = midOpen.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertGreaterThan(progress, 0.0)
+        } else {
+            XCTFail("Expected .changed opening phase for 3-finger pinch")
+        }
+        let fullOpen = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: pinched3), config: config, isLauncherOpen: false)
+        XCTAssertEqual(fullOpen.triggered, .pinchIn3)
+        XCTAssertTrue(fullOpen.shouldSuppressSystemEvent)
+
+        // 3-finger pinch-out dismisses when launcher is open
+        _ = analyzer.process(frame: TouchFrame(timestamp: 2.00, points: pinched3), config: config, isLauncherOpen: true)
+        let fullClose = analyzer.process(frame: TouchFrame(timestamp: 2.15, points: spread3), config: config, isLauncherOpen: true)
+        XCTAssertEqual(fullClose.triggered, .pinchOut3Dismiss)
+        XCTAssertTrue(fullClose.shouldSuppressSystemEvent)
+
+        // Staggered 3 -> 4 finger landing with both pinchIn3 & pinchIn4 enabled resolves cleanly to .pinchIn4
+        var dualConfig = config
+        dualConfig.enabledGestures = [.pinchIn3, .pinchIn4, .pinchOutDismiss]
+        var staggered = TouchGestureAnalyzer()
+        let land4 = spread3 + [CGPoint(x: 0.80, y: 0.80)]
+        let pinched4 = pinched3 + [CGPoint(x: 0.54, y: 0.54)]
+        _ = staggered.process(frame: TouchFrame(timestamp: 3.00, points: spread3), config: dualConfig, isLauncherOpen: false)
+        let beforeGrace = staggered.process(frame: TouchFrame(timestamp: 3.02, points: slightlyIn3), config: dualConfig, isLauncherOpen: false)
+        XCTAssertNil(beforeGrace.interactivePinch)
+        _ = staggered.process(frame: TouchFrame(timestamp: 3.04, points: land4), config: dualConfig, isLauncherOpen: false)
+        let dualOut = staggered.process(frame: TouchFrame(timestamp: 3.12, points: pinched4), config: dualConfig, isLauncherOpen: false)
+        XCTAssertEqual(dualOut.triggered, .pinchIn4)
+    }
+
+    @MainActor
+    func testAccessibilityPermissionTitleMatchesMacOSVersion() {
+        XCTAssertEqual(GestureEngine.accessibilityPermissionTitle(macOSMajorVersion: 27), "Device Control & Data Access")
+        XCTAssertEqual(GestureEngine.accessibilityPermissionTitle(macOSMajorVersion: 26), "Accessibility")
+        XCTAssertEqual(GestureEngine.accessibilityPermissionTitle(macOSMajorVersion: 15), "Accessibility")
     }
 }

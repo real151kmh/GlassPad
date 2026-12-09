@@ -470,6 +470,7 @@ private struct StaticMiniIconGrid: View {
                                 customOverride: nil,
                                 iconCacheService: iconCacheService
                             )
+                            .equatable()
                             .clipShape(RoundedRectangle(cornerRadius: miniSize * 0.22, style: .continuous))
                         } else {
                             Color.clear.frame(width: miniSize, height: miniSize)

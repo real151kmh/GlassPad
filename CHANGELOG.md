@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.2.0`** | **13** | **Release** | GPU & Battery Saver Overhaul, Live Gesture Sync, Action-Grouped Gestures, Era Preset MacBook Cards, Simple/Advanced Settings & Setup Wizard |
 | **`1.1.0`** | **12** | **Release** | Uninstaller, Blurred Backdrops, Dock Quick-Launch Menu, Third-Party Importer & Gesture Engine Overhaul |
 | **`1.0.0`** | **11** | **Release** | Stable Production Release (Dot-less Dock Shortcut, Separate Settings Mode & Apps Menu Fix) |
 | **`0.9.1-rc.2`** | **10** | **RC** | Full-Row Disclosures, Expanded Drag Chrome, Windows-Style Center Snap, Sustained 120Hz & Hover Icon Fix |
@@ -22,6 +23,25 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.2.0] — Build 13
+
+Major GPU efficiency, scroll fluidity, live gesture auto-sync, Battery Saver, and UI ergonomics release of **GlassPad** by **151kmh**.
+
+### Added
+- **Event-Driven Battery Saver (`PowerStateMonitor`, [`PowerSettingsTab`](GlassPad/Sources/UI/Settings/PowerSettingsTab.swift)):** Automatically activates during macOS Low Power Mode or optionally whenever unplugged (`activateOnBatteryPower`), swapping live glass blur for lightweight translucent surfaces, simplifying animations, capping DisplayLink transitions to 60Hz, disabling haptics, trimming idle icon memory after 1 minute, and optionally pausing Hot Corner monitoring.
+- **3 Side-by-Side MacBook Era Preset Cards (`MacOSEraPresetPickerView`):** Interactive cards with handcrafted vector illustrations comparing **macOS Pre-26** (thick bezels, fullscreen paged grid), **macOS 26 Tahoe** (notched Pro, Clear Glass), and **macOS 27** (ProLED edge-to-edge display without notch, Dark Glass).
+- **Simple & Advanced Settings Sidebar (`SettingsView`, `SimpleSettingsViews`):** Mirrors everyday controls under **Simple** (*Basics*, *Look*, *Controls*, *Battery*) alongside full granular controls under **Advanced**.
+- **Action-Grouped Trackpad Gestures & 3-Finger Pinch (`GestureActionGroup`, `TouchGestureAnalyzer`):** Organized under **Open GlassPad**, **Close GlassPad**, and **Toggle GlassPad**, including 3-finger pinch-in open and 3-finger pinch-out dismiss.
+- **Dedicated 5-Step First-Time Setup Wizard Window (`OnboardingWindowController`, `OnboardingWizardView`):** Standard `.normal`-level setup window walking through Style, Triggers, live auto-updating Permissions & Conflicts, and Startup/Battery Saver without fighting System Settings.
+
+### Fixed & Improved
+- **Eliminated >50% GPU Usage Spikes & Idle Draw:** Removed stacked redundant `NSVisualEffectView` under `NSGlassEffectView`, deactivated live blur completely when hidden or using static backdrops, switched in-window search/toolbar pills to flat hairline chrome (`enableNestedControlGlass` opt-in), eliminated forced 120Hz `CADisplayLink` locks on scroll, and deduplicated category-bar rect geometry observers.
+- **Smooth Fast Down/Up Scrolling:** Materialized continuous grid rows eagerly up to 160 entries, skipped async `.task` work on `IconCacheService` memory hits, rendered icons into Metal-native BGRA bitmaps, eagerly decompressed cached disk PNGs off the main thread, and batched disk pruning.
+- **Matched Open/Close Zoom Direction & Latency:** Pinch-in / open zooms out into place (`1.14 → 1.0`) and pinch-out / close zooms in away (`1.0 → 1.14`), scaled on `hostingView.layer` in Floating mode with temporary zoom rasterization, zero-hop `MainActor` callbacks, and coalesced interactive frames.
+- **Live Permission & Conflict Auto-Updating (`GestureEngine`):** Replaced stale `UserDefaults` reads with `CFPreferencesSynchronize` + plist inspection (including SymbolicHotKey 160 & 3-finger drag), added `~/Library/Preferences` `DispatchSource` watching + `com.apple.accessibility.api` distributed notifications + Mach port validation, updated macOS 27 `Device Control & Data Access` / `Apps` naming, fixed System Settings URLs, and added `Relaunch GlassPad`.
 
 ---
 

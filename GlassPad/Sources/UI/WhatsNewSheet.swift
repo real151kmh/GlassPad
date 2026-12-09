@@ -28,12 +28,26 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.1.0 Highlights"
-        case fullHistory = "Full History (0.1 → 1.1)"
+        case highlights = "1.2.0 Highlights"
+        case fullHistory = "Full History (0.1 → 1.2)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.2.0",
+            build: 13,
+            title: "GPU & Battery Saver Overhaul, Live Gesture Sync & Simple/Advanced Settings",
+            channel: .stable,
+            summary: "Major efficiency, animation, and ergonomics release cutting idle/active GPU draw, fixing live gesture permission & System Settings detection, aligning pinch zoom physics, adding 3 MacBook era preset illustrations, Simple & Advanced Settings, and a dedicated First-Time Setup wizard.",
+            changes: [
+                "Eliminated >50% GPU spikes by replacing stacked live blurs with single-pass behind-window glass that deactivates when hidden, switching toolbar/search pills to flat hairline chrome (`enableNestedControlGlass` opt-in), and removing forced 120Hz idle display links.",
+                "Smoothed fast down-and-up scrolling via eager grid row materialization (<= 160 items), cache-hit task skipping, zero-copy BGRA icon bitmaps, and eager background PNG decoding.",
+                "Fixed live permission & conflict auto-updating via `CFPreferencesSynchronize`, macOS 27 `Device Control & Data Access` naming, accurate Privacy/Trackpad/Keyboard deep links, 120Hz zero-hop touch callbacks, and 3-finger pinch support.",
+                "Aligned pinch-in / open (`1.14 → 1.0`) and pinch-out / close (`1.0 → 1.14`) zoom physics across interactive finger-tracking and default transitions.",
+                "Added 3 side-by-side MacBook era preset cards (`Pre-26`, `macOS 26`, `macOS 27`), Simple vs. Advanced Settings categories, action-grouped gestures, a dedicated 5-step First-Time Setup window, and event-driven Battery Saver (`PowerStateMonitor`)."
+            ]
+        ),
         ChangelogRelease(
             version: "1.1.0",
             build: 12,

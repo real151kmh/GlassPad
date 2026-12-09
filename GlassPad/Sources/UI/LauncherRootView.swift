@@ -28,10 +28,17 @@ struct LauncherRootView: View {
     @State private var pendingLaunchAllFolder: AppFolder?
     @State private var pendingTrashError: String?
     @State private var accessibility = AccessibilityDisplayObserver.shared
+    @State private var powerState = PowerStateMonitor.shared
     @FocusState private var isSearchFocused: Bool
 
     private var appearance: AppearanceSettings { store.preferences.appearance }
     private var accentColor: Color { appearance.accentMode.resolvedColor }
+    private var effectiveReduceMotion: Bool {
+        accessibility.reduceMotion || powerState.effectiveProfile.reduceAnimations
+    }
+    private var effectiveHapticsEnabled: Bool {
+        appearance.hapticFeedbackEnabled && !powerState.effectiveProfile.disableHaptics
+    }
 
     private var isSearchActive: Bool {
         !store.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -63,8 +70,7 @@ struct LauncherRootView: View {
         ZStack {
             if store.preferences.presentationMode == .floating
                 && store.openFolder == nil
-                && store.openSmartFolder == nil
-                && store.preferences.hasCompletedOnboarding {
+                && store.openSmartFolder == nil {
                 VStack(spacing: 0) {
                     WindowDragHandle(
                         onDoubleClick: onRequestCenterWindow,
@@ -253,14 +259,7 @@ struct LauncherRootView: View {
                         focusSearchIfAppropriate()
                     }
                 )
-                .transition(accessibility.reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
-            }
-
-            if !store.preferences.hasCompletedOnboarding {
-                OnboardingOverlayView(store: store, loginItemManager: loginItemManager) {
-                    focusSearchIfAppropriate()
-                }
-                .transition(.opacity)
+                .transition(effectiveReduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
             }
 
             if let toastMessage = store.undoToastMessage ?? store.zoomToastText {
@@ -270,12 +269,17 @@ struct LauncherRootView: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .liquidGlass(in: Capsule(), appearance: appearance, tintMultiplier: 0.6)
+                        .chromeCapsuleSurface(
+                            in: Capsule(),
+                            appearance: appearance,
+                            enableNestedGlass: store.preferences.enableNestedControlGlass,
+                            tintMultiplier: 0.6
+                        )
                         .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
                         .padding(.bottom, 22)
                 }
                 .allowsHitTesting(false)
-                .transition(accessibility.reduceMotion ? .identity : .opacity)
+                .transition(effectiveReduceMotion ? .identity : .opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -431,7 +435,7 @@ struct LauncherRootView: View {
     }
 
     private func launchApp(_ app: AppItem, newInstance: Bool) {
-        HapticFeedback.perform(.generic, enabled: appearance.hapticFeedbackEnabled)
+        HapticFeedback.perform(.generic, enabled: effectiveHapticsEnabled)
         if isSearchActive {
             store.recordSearchQuery(store.searchQuery)
         }
@@ -454,7 +458,7 @@ struct LauncherRootView: View {
     }
 
     private func openPinnedItem(_ item: PinnedItem) {
-        HapticFeedback.perform(.generic, enabled: appearance.hapticFeedbackEnabled)
+        HapticFeedback.perform(.generic, enabled: effectiveHapticsEnabled)
         if isSearchActive {
             store.recordSearchQuery(store.searchQuery)
         }
@@ -491,7 +495,7 @@ struct LauncherRootView: View {
     }
 
     private func openSettingsPane(_ pane: SystemSettingsPane) {
-        HapticFeedback.perform(.generic, enabled: appearance.hapticFeedbackEnabled)
+        HapticFeedback.perform(.generic, enabled: effectiveHapticsEnabled)
         if isSearchActive {
             store.recordSearchQuery(store.searchQuery)
         }
@@ -502,7 +506,7 @@ struct LauncherRootView: View {
     }
 
     private func runQuickCommand(_ command: QuickSystemCommand) {
-        HapticFeedback.perform(.generic, enabled: appearance.hapticFeedbackEnabled)
+        HapticFeedback.perform(.generic, enabled: effectiveHapticsEnabled)
         if isSearchActive {
             store.recordSearchQuery(store.searchQuery)
         }
@@ -519,7 +523,6 @@ struct LauncherRootView: View {
     private func focusSearchIfAppropriate() {
         if store.openFolderID == nil
             && store.openSmartFolderID == nil
-            && store.preferences.hasCompletedOnboarding
             && !store.showWhatsNewSheet
             && !store.showPinItemSheet
             && !store.showSmartFolderSheet
@@ -553,7 +556,7 @@ struct LauncherRootView: View {
         let totalPages = max(1, Int(ceil(Double(filteredEntries.count) / Double(pageCap))))
         let next = min(max(0, store.currentPage + direction), totalPages - 1)
         if next != store.currentPage {
-            if accessibility.reduceMotion {
+            if effectiveReduceMotion {
                 store.currentPage = next
             } else {
                 withAnimation(.easeOut(duration: 0.18)) {

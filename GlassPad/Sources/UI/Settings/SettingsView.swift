@@ -1,61 +1,102 @@
 import SwiftUI
 
-enum SettingsTab: String, CaseIterable, Identifiable {
-    case general
-    case appearance
-    case layout
-    case shortcuts
-    case apps
-    case advanced
+enum SettingsDestination: String, Hashable, Identifiable {
+    // Simple
+    case simpleBasics
+    case simpleLook
+    case simpleControls
+    case simpleBattery
+
+    // Advanced
+    case advGeneral
+    case advAppearance
+    case advLayout
+    case advGestures
+    case advApps
+    case advBattery
+    case advBackup
+
+    // Info
     case about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .general: return "General"
-        case .appearance: return "Appearance"
-        case .layout: return "Layout"
-        case .shortcuts: return "Shortcuts"
-        case .apps: return "Apps"
-        case .advanced: return "Advanced"
+        case .simpleBasics: return "Basics"
+        case .simpleLook: return "Look"
+        case .simpleControls: return "Controls"
+        case .simpleBattery: return "Battery"
+        case .advGeneral: return "General"
+        case .advAppearance: return "Appearance"
+        case .advLayout: return "Layout & Spaces"
+        case .advGestures: return "Gestures & Shortcuts"
+        case .advApps: return "Apps & Categories"
+        case .advBattery: return "Battery & Performance"
+        case .advBackup: return "Backup & Diagnostics"
         case .about: return "About"
         }
     }
 
     var symbolName: String {
         switch self {
-        case .general: return "gearshape"
-        case .appearance: return "paintbrush"
-        case .layout: return "square.grid.2x2"
-        case .shortcuts: return "command"
-        case .apps: return "square.stack.3d.up"
-        case .advanced: return "slider.horizontal.3"
+        case .simpleBasics: return "slider.horizontal.2.square"
+        case .simpleLook: return "paintbrush"
+        case .simpleControls: return "hand.draw"
+        case .simpleBattery: return "leaf"
+        case .advGeneral: return "gearshape"
+        case .advAppearance: return "paintpalette"
+        case .advLayout: return "square.grid.2x2"
+        case .advGestures: return "command"
+        case .advApps: return "square.stack.3d.up"
+        case .advBattery: return "bolt.batteryblock"
+        case .advBackup: return "externaldrive"
         case .about: return "info.circle"
         }
     }
+
+    static let simpleItems: [SettingsDestination] = [.simpleBasics, .simpleLook, .simpleControls, .simpleBattery]
+    static let advancedItems: [SettingsDestination] = [.advGeneral, .advAppearance, .advLayout, .advGestures, .advApps, .advBattery, .advBackup]
 }
 
-/// Native macOS Settings window organized with a calm 7-tab sidebar and live side-by-side preview toggle.
+/// Native macOS Settings window organized into Simple, Advanced, and Info sidebar sections with live side-by-side preview.
 struct SettingsView: View {
     @Bindable var store: GlassPadStore
     @Bindable var loginItemManager: LoginItemManager
     @Bindable var gestureEngine: GestureEngine
+    let powerState: PowerStateMonitor
     let onOpenLauncher: @MainActor () -> Void
     let onCenterFloatingWindow: @MainActor () -> Void
+    let onOpenSetupWizard: @MainActor () -> Void
 
-    @State private var selectedTab: SettingsTab = .general
+    @State private var selectedTab: SettingsDestination = .simpleBasics
     @State private var statusBanner: (message: String, isError: Bool)?
     @State private var bannerTask: Task<Void, Never>?
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsTab.allCases, selection: $selectedTab) { tab in
-                Label(tab.title, systemImage: tab.symbolName)
-                    .tag(tab)
+            List(selection: $selectedTab) {
+                Section("Simple") {
+                    ForEach(SettingsDestination.simpleItems) { item in
+                        Label(item.title, systemImage: item.symbolName)
+                            .tag(item)
+                    }
+                }
+
+                Section("Advanced") {
+                    ForEach(SettingsDestination.advancedItems) { item in
+                        Label(item.title, systemImage: item.symbolName)
+                            .tag(item)
+                    }
+                }
+
+                Section("Info") {
+                    Label(SettingsDestination.about.title, systemImage: SettingsDestination.about.symbolName)
+                        .tag(SettingsDestination.about)
+                }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 196, max: 225)
+            .navigationSplitViewColumnWidth(min: 196, ideal: 212, max: 240)
         } detail: {
             VStack(spacing: 0) {
                 if let banner = statusBanner {
@@ -112,25 +153,45 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private func detailView(for tab: SettingsTab) -> some View {
+    private func detailView(for tab: SettingsDestination) -> some View {
         switch tab {
-        case .general:
+        case .simpleBasics:
+            SimpleBasicsSettingsTab(
+                store: store,
+                loginItemManager: loginItemManager,
+                onOpenSetupWizard: onOpenSetupWizard,
+                showBanner: postBanner
+            )
+        case .simpleLook:
+            SimpleLookSettingsTab(store: store, showBanner: postBanner)
+        case .simpleControls:
+            SimpleControlsSettingsTab(store: store, gestureEngine: gestureEngine)
+        case .simpleBattery:
+            SimpleBatterySettingsTab(store: store, powerState: powerState)
+        case .advGeneral:
             GeneralSettingsTab(
                 store: store,
                 loginItemManager: loginItemManager,
                 onCenterFloatingWindow: onCenterFloatingWindow,
                 showBanner: postBanner
             )
-        case .appearance:
+        case .advAppearance:
             AppearanceSettingsTab(store: store, showBanner: postBanner)
-        case .layout:
+        case .advLayout:
             LayoutSettingsTab(store: store, showBanner: postBanner)
-        case .shortcuts:
+        case .advGestures:
             GesturesSettingsTab(store: store, gestureEngine: gestureEngine)
-        case .apps:
+        case .advApps:
             AppsSettingsTab(store: store, showBanner: postBanner)
-        case .advanced:
-            AdvancedSettingsTab(store: store, gestureEngine: gestureEngine, showBanner: postBanner)
+        case .advBattery:
+            PowerSettingsTab(store: store, powerState: powerState, showBanner: postBanner)
+        case .advBackup:
+            AdvancedSettingsTab(
+                store: store,
+                gestureEngine: gestureEngine,
+                onOpenSetupWizard: onOpenSetupWizard,
+                showBanner: postBanner
+            )
         case .about:
             AboutSettingsTab(store: store)
         }

@@ -30,33 +30,22 @@ struct AppearanceSettingsTab: View {
             }
 
             Section("macOS Style") {
-                Picker(
-                    "Window & Grid Style",
-                    selection: Binding(
-                        get: { appearance.glassEra },
-                        set: { era in
-                            store.updatePreferences { $0.appearance.applyEraDefaults(era) }
-                        }
-                    )
-                ) {
-                    ForEach(GlassEra.allCases) { era in
-                        Text(era.displayName).tag(era)
+                MacOSEraPresetPickerView(
+                    selectedEra: appearance.glassEra,
+                    compact: false
+                ) { era in
+                    store.updatePreferences { prefs in
+                        prefs.applyMacOSPreset(for: era, resetWindowBounds: true)
                     }
+                    showBanner("Applied \(era.displayName) defaults.", false)
                 }
+                .padding(.vertical, 4)
 
-                Text(appearance.glassEra.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack(spacing: 10) {
-                    Button("Apply Version Defaults") {
-                        let targetEra = appearance.glassEra
-                        store.updatePreferences { prefs in
-                            prefs.applyMacOSPreset(for: targetEra, resetWindowBounds: true)
-                        }
-                        showBanner("Applied \(targetEra.displayName) defaults.", false)
-                    }
-
+                HStack {
+                    Text(appearance.glassEra.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
                     if appearance.glassEra != GlassEra.currentSystemDefault {
                         Button("Match This Mac (\(GlassEra.currentSystemDefault.shortName))") {
                             let nativeEra = GlassEra.currentSystemDefault
@@ -65,9 +54,9 @@ struct AppearanceSettingsTab: View {
                             }
                             showBanner("Matched defaults for \(nativeEra.displayName).", false)
                         }
+                        .font(.caption)
                     }
                 }
-                .font(.caption)
             }
 
             Section("Glass & Color") {
@@ -267,6 +256,17 @@ struct AppearanceSettingsTab: View {
                         range: 0.0...0.70,
                         unit: "%"
                     )
+
+                    Toggle(
+                        "Refractive toolbar & search pills (higher GPU)",
+                        isOn: Binding(
+                            get: { store.preferences.enableNestedControlGlass },
+                            set: { v in store.updatePreferences { $0.enableNestedControlGlass = v } }
+                        )
+                    )
+                    Text("Disabled by default so the search bar and toolbar use ultra-low-power flat hairline chrome.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
