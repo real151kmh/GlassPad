@@ -6,12 +6,13 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_FILE="${PROJECT_ROOT}/GlassPad.xcodeproj"
 SCHEME="GlassPad"
 
+APP_VERSION="1.2.2"
 BUILD_ROOT="${PROJECT_ROOT}/build"
 ARCHIVE_PATH="${BUILD_ROOT}/GlassPad.xcarchive"
 DIST_DIR="${PROJECT_ROOT}/dist"
 STAGING_DIR="${BUILD_ROOT}/dmg_staging"
 RW_DMG="${BUILD_ROOT}/GlassPad-temp.dmg"
-FINAL_DMG="${DIST_DIR}/GlassPad-1.2.2-by-151kmh.dmg"
+FINAL_DMG="${DIST_DIR}/GlassPad-${APP_VERSION}-by-151kmh.dmg"
 APP_DIST="${DIST_DIR}/GlassPad.app"
 VOLUME_NAME="GlassPad"
 
@@ -22,10 +23,8 @@ echo "==> [1/6] Cleaning previous build/dist artifacts..."
 rm -rf "${BUILD_ROOT}" "${DIST_DIR}"
 mkdir -p "${BUILD_ROOT}" "${DIST_DIR}" "${STAGING_DIR}"
 
-if [[ ! -f "${SCRIPT_DIR}/assets/dmg_background.png" || ! -f "${SCRIPT_DIR}/assets/VolumeIcon.icns" ]]; then
-    echo "==> Generating visual assets..."
-    swift "${SCRIPT_DIR}/generate_assets.swift"
-fi
+echo "==> Generating visual assets for Version ${APP_VERSION}..."
+GLASSPAD_VERSION="${APP_VERSION}" swift "${SCRIPT_DIR}/generate_assets.swift"
 
 # Clean up any previously mounted GlassPad volumes so Finder layout targets our exact volume cleanly
 for mounted in /Volumes/GlassPad*; do
@@ -202,7 +201,7 @@ if [[ -x "${LSREGISTER_BIN}" ]]; then
     "${LSREGISTER_BIN}" -u "${ARCHIVED_APP}" >/dev/null 2>&1 || true
     "${LSREGISTER_BIN}" -u "${APP_DIST}" >/dev/null 2>&1 || true
 fi
-rm -rf "${STAGING_DIR}" "${RW_DMG}"
+rm -rf "${BUILD_ROOT}"
 
 if [[ "${SIGN_IDENTITY}" != "-" ]]; then
     codesign --force --timestamp --sign "${SIGN_IDENTITY}" "${FINAL_DMG}"
