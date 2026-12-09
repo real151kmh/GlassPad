@@ -9,7 +9,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let gestureEngine: GestureEngine
     private let onOpenLauncher: @MainActor () -> Void
     private let onCenterFloatingWindow: @MainActor () -> Void
-    private let launcherStateProvider: @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, screen: NSScreen?)
+    private let launcherStateProvider: @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, isSettingsPreview: Bool, screen: NSScreen?)
     private let onWindowStateChanged: @MainActor () -> Void
     private let onDidClose: @MainActor () -> Void
 
@@ -23,7 +23,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         gestureEngine: GestureEngine,
         onOpenLauncher: @escaping @MainActor () -> Void,
         onCenterFloatingWindow: @escaping @MainActor () -> Void = {},
-        launcherStateProvider: @escaping @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, screen: NSScreen?) = { (nil, false, false, nil) },
+        launcherStateProvider: @escaping @MainActor () -> (level: NSWindow.Level?, isVisible: Bool, isFullscreen: Bool, isSettingsPreview: Bool, screen: NSScreen?) = { (nil, false, false, false, nil) },
         onWindowStateChanged: @escaping @MainActor () -> Void = {},
         onDidClose: @escaping @MainActor () -> Void = {}
     ) {
@@ -38,16 +38,18 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         super.init()
     }
 
-    /// Computes the Settings window level: `.normal` unless GlassPad is currently previewed in Fullscreen mode.
+    /// Computes the Settings window level: `.normal` unless GlassPad is currently previewed alongside Settings.
     static func resolvedWindowLevel(
         launcherLevel: NSWindow.Level?,
         launcherVisible: Bool,
-        launcherIsFullscreen: Bool = false
+        launcherIsFullscreen: Bool = false,
+        isSettingsPreview: Bool = true
     ) -> NSWindow.Level {
         WindowLevelPolicy.resolvedSettingsLevel(
             launcherLevel: launcherLevel,
             launcherVisible: launcherVisible,
-            launcherIsFullscreen: launcherIsFullscreen
+            launcherIsFullscreen: launcherIsFullscreen,
+            isSettingsPreview: isSettingsPreview
         )
     }
 
@@ -119,13 +121,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let targetLevel = Self.resolvedWindowLevel(
             launcherLevel: state.level,
             launcherVisible: state.isVisible,
-            launcherIsFullscreen: state.isFullscreen
+            launcherIsFullscreen: state.isFullscreen,
+            isSettingsPreview: state.isSettingsPreview
         )
         if window.level != targetLevel {
             window.level = targetLevel
         }
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        if orderFrontIfVisible && window.isVisible && state.isVisible && state.isFullscreen {
+        if orderFrontIfVisible && window.isVisible && state.isVisible && state.isSettingsPreview {
             window.orderFrontRegardless()
         }
         onWindowStateChanged()

@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     level: launcher?.currentPanelLevel,
                     isVisible: launcher?.isPanelVisible ?? false,
                     isFullscreen: launcher?.currentPresentationMode == .fullscreen,
+                    isSettingsPreview: launcher?.isSettingsPreviewActive ?? false,
                     screen: launcher?.currentPanelScreen
                 )
             },
@@ -181,6 +182,104 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard !isRunningUnitTests else { return nil }
+        let menu = NSMenu()
+
+        let isOpen = launcherController?.isPanelVisible == true
+        let toggleItem = NSMenuItem(
+            title: isOpen ? "Hide GlassPad" : "Open GlassPad",
+            action: #selector(toggleLauncherFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        toggleItem.target = self
+        menu.addItem(toggleItem)
+        menu.addItem(.separator())
+
+        let recentsItem = NSMenuItem(title: "Recently Used", action: nil, keyEquivalent: "")
+        let recentsSubmenu = NSMenu()
+        let recents = store.recentAppsList(limit: 6)
+        if recents.isEmpty {
+            let empty = NSMenuItem(title: "No Recent Apps", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            recentsSubmenu.addItem(empty)
+        } else {
+            for app in recents {
+                let item = NSMenuItem(
+                    title: store.displayName(for: app),
+                    action: #selector(launchAppFromDockMenu(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = app.id as NSString
+                recentsSubmenu.addItem(item)
+            }
+        }
+        recentsItem.submenu = recentsSubmenu
+        menu.addItem(recentsItem)
+
+        let favoritesItem = NSMenuItem(title: "Favorites", action: nil, keyEquivalent: "")
+        let favoritesSubmenu = NSMenu()
+        let favs = Array(store.favoriteAppsList().prefix(10))
+        if favs.isEmpty {
+            let empty = NSMenuItem(title: "No Pinned Favorites", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            favoritesSubmenu.addItem(empty)
+        } else {
+            for app in favs {
+                let item = NSMenuItem(
+                    title: store.displayName(for: app),
+                    action: #selector(launchAppFromDockMenu(_:)),
+                    keyEquivalent: ""
+                )
+                item.target = self
+                item.representedObject = app.id as NSString
+                favoritesSubmenu.addItem(item)
+            }
+        }
+        favoritesItem.submenu = favoritesSubmenu
+        menu.addItem(favoritesItem)
+
+        let spacesItem = NSMenuItem(title: "Spaces", action: nil, keyEquivalent: "")
+        let spacesSubmenu = NSMenu()
+        for space in store.spaces {
+            let item = NSMenuItem(
+                title: space.name,
+                action: #selector(selectSpaceFromDockMenu(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = space.id.uuidString as NSString
+            item.state = (space.id == store.activeSpaceID) ? .on : .off
+            spacesSubmenu.addItem(item)
+        }
+        spacesItem.submenu = spacesSubmenu
+        menu.addItem(spacesItem)
+
+        menu.addItem(.separator())
+
+        let modeTitle = store.preferences.presentationMode == .floating
+            ? "Switch to Fullscreen Overlay"
+            : "Switch to Floating Window"
+        let modeItem = NSMenuItem(
+            title: modeTitle,
+            action: #selector(togglePresentationModeFromDockMenu(_:)),
+            keyEquivalent: ""
+        )
+        modeItem.target = self
+        menu.addItem(modeItem)
+
+        let settingsItem = NSMenuItem(
+            title: "Settings…",
+            action: #selector(openSettingsFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        return menu
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !isRunningUnitTests else { return }
         for url in urls where url.scheme?.lowercased() == "glasspad" {
@@ -221,6 +320,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func toggleLauncherFromMenu(_ sender: Any?) {
         launcherController?.toggle()
+    }
+
+    @objc private func launchAppFromDockMenu(_ sender: NSMenuItem) {
+        guard let rawID = sender.representedObject as? String,
+              let app = store.appsByID[rawID] else {
+            return
+        }
+        if launcherController?.isPanelVisible == true {
+            launcherController?.hide(restorePreviousApp: false)
+        }
+        store.recordLaunch(appID: app.id)
+        AppLauncherService.launch(app: app) { _ in }
+    }
+
+    @objc private func selectSpaceFromDockMenu(_ sender: NSMenuItem) {
+        guard let rawUUID = sender.representedObject as? String,
+              let id = UUID(uuidString: rawUUID) else {
+            return
+        }
+        store.switchToSpace(id: id)
+        launcherController?.show()
+    }
+
+    @objc private func togglePresentationModeFromDockMenu(_ sender: Any?) {
+        store.updatePreferences { prefs in
+            prefs.presentationMode = prefs.presentationMode == .floating ? .fullscreen : .floating
+        }
     }
 
     private func handleDeepLinkURL(_ url: URL) {
@@ -324,6 +450,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcher.toggle()
         }
 
+        gestureEngine.onInteractivePinch = { [weak self] phase, triggered in
+            guard let self, let launcher = self.launcherController else { return }
+            if case .ended(_, true, _) = phase, triggered != nil {
+                HapticFeedback.perform(.alignment, enabled: self.store.preferences.appearance.hapticFeedbackEnabled)
+            }
+            launcher.handleInteractivePinch(phase: phase)
+        }
+
         gestureEngine.onPinchProgress = { [weak self] progress in
             self?.launcherController?.updateInteractivePinch(progress: progress)
         }
@@ -364,6 +498,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcherController?.transitionPresentationMode(to: prefs.presentationMode, animated: true)
         } else if let prev, prev.floatingWindowRect != nil, prefs.floatingWindowRect == nil, prefs.presentationMode == .floating {
             launcherController?.transitionPresentationMode(to: .floating, animated: true)
+        } else if let prev, prev.displayProfiles != prefs.displayProfiles {
+            launcherController?.reapplyAppearanceAndMode()
         } else if prev == nil || prev?.appearance != prefs.appearance {
             launcherController?.reapplyGlassAppearanceOnly()
         }

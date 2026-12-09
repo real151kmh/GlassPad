@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.1.0`** | **12** | **Release** | Uninstaller, Blurred Backdrops, Dock Quick-Launch Menu, Third-Party Importer & Gesture Engine Overhaul |
 | **`1.0.0`** | **11** | **Release** | Stable Production Release (Dot-less Dock Shortcut, Separate Settings Mode & Apps Menu Fix) |
 | **`0.9.1-rc.2`** | **10** | **RC** | Full-Row Disclosures, Expanded Drag Chrome, Windows-Style Center Snap, Sustained 120Hz & Hover Icon Fix |
 | **`0.9.0-rc.1`** | **9** | **RC** | DMG Installer Overhaul & In-App Changelog Viewer |
@@ -20,7 +21,26 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.2.0-beta.2` | 2 | Beta | Glass Eras, Deep Customizations & Trackpad Gesture Engine |
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
-> **Repository History Note:** This repository was initialized directly from the verified `1.0.0` (Build 11) tree; prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones are documented faithfully below and inside Settings → About → **Changelog & Release Notes…** without fabricated retroactive source checkouts.
+> **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.1.0] — Build 12
+
+Major feature, ergonomics, and gesture overhaul of **GlassPad** by **151kmh**.
+
+### Added
+- **App Uninstaller & `~/Library` Leftover Cleanup ([`AppUninstallerService`](GlassPad/Sources/Services/AppUninstallerService.swift), [`UninstallAppSheet`](GlassPad/Sources/UI/UninstallAppSheet.swift)):** Right-clicking any non-system app offers **Uninstall & Clean Up…**, scanning `~/Library` (`Application Support`, `Caches`, `Preferences`, `Saved Application State`, `Containers`, `Logs`, `HTTPStorages`, `WebKit`) with symlink-traversal guards and moving selected items cleanly to macOS Trash via `NSWorkspace.recycle`.
+- **Desktop Wallpaper & Custom Image Backdrops ([`BackdropImageService`](GlassPad/Sources/Services/BackdropImageService.swift), [`AppearanceSettingsTab`](GlassPad/Sources/UI/Settings/AppearanceSettingsTab.swift)):** Choose **Live Window Blur**, **Desktop Wallpaper** (automatically mirroring the active screen's wallpaper), or **Custom Image** with adjustable `CoreImage` Gaussian blur inside Settings → Appearance.
+- **Native Dock Quick-Launch Menu (`AppDelegate.applicationDockMenu`):** Right-click GlassPad in the Dock to open/hide the launcher, launch from **Recently Used** or **Favorites**, switch **Spaces**, toggle Floating/Fullscreen mode, or open Settings.
+- **Configurable Quick Access Bar (`QuickAccessMode`) & Edit-Mode Wiggle:** Choose **Smart Mix**, **Favorites Only**, **Recently Used**, **Most Used**, or **Recently Installed** in Settings → Layout; entering Edit Mode (`⌘E`) adds a subtle Launchpad-style icon wiggle (disabled automatically under Reduce Motion).
+- **External Launcher JSON Importer ([`LaunchpadImporterService`](GlassPad/Sources/Services/LaunchpadImporterService.swift)):** Added read-only JSON dry-run import for **Launchie**, **LaunchOS**, and **LaunchNext** backups alongside Classic macOS Launchpad SQLite `.db` files in Settings → Advanced.
+- **Latin/Pinyin Search Transliteration & Hidden-App Toggle:** Non-ASCII app names (e.g., CJK / accented titles) match Latin/Pinyin text and initials cleanly in [`FuzzySearchEngine`](GlassPad/Sources/Services/FuzzySearchEngine.swift), plus an opt-in **Include hidden apps in search results** switch in Settings → General.
+- **Per-Display Presentation Modes (`DisplayLayoutProfile.presentationModeOverride`):** Assign Floating Window, Fullscreen Overlay, or Follow Global per connected monitor in Settings → General.
+
+### Fixed & Improved
+- **Gesture Permissions & System Override ([`GestureEngine`](GlassPad/Sources/Services/GestureEngine.swift), [`GesturesSettingsTab`](GlassPad/Sources/UI/Settings/GesturesSettingsTab.swift)):** Replaced the non-responsive `Grant` button with separate **Accessibility** and **Input Monitoring** `Allow…` actions, `Reveal GlassPad.app`, automatic `didBecomeActive` tap upgrades (`.listenOnly` → `.defaultTap`), prominent **Override macOS system gesture**, and an always-visible **Turn Off Conflicting macOS Gestures** checklist.
+- **Interactive Finger-Tracked Pinch & Window Layering ([`TouchGestureAnalyzer`](GlassPad/Sources/Services/TouchGestureAnalyzer.swift), [`LauncherWindowController`](GlassPad/Sources/Windowing/LauncherWindowController.swift)):** 4/5-finger pinch-in and pinch-out continuously drive open/close progress with early-release commit/cancel physics; raised launcher Z-order above regular/floating/status windows (`statusWindow + 1`), excluded the panel from Mission Control/Exposé/`Cmd+``, fixed `.ignoresMouseEvents` reset on reopen, and synchronized single-clock 120Hz close fades.
 
 ---
 

@@ -25,7 +25,7 @@ struct LayoutUndoSnapshot: Equatable, Sendable {
 @MainActor
 @Observable
 final class GlassPadStore {
-    static let currentAppVersion = "1.0.0"
+    static let currentAppVersion = "1.1.0"
 
     // MARK: - Persisted Domain State
     private(set) var allApps: [AppItem] = []
@@ -1073,6 +1073,85 @@ final class GlassPadStore {
             .sorted { displayName(for: $0).localizedCaseInsensitiveCompare(displayName(for: $1)) == .orderedAscending }
     }
 
+    func recentAppsList(limit: Int = 6) -> [AppItem] {
+        let visibleApps = allApps.filter { peekHiddenApps || !hiddenAppIDs.contains($0.id) }
+        let sorted = visibleApps
+            .filter { usageStats[$0.id]?.lastLaunchedAt != nil }
+            .sorted { lhs, rhs in
+                let d1 = usageStats[lhs.id]?.lastLaunchedAt ?? .distantPast
+                let d2 = usageStats[rhs.id]?.lastLaunchedAt ?? .distantPast
+                if d1 != d2 { return d1 > d2 }
+                return displayName(for: lhs).localizedCaseInsensitiveCompare(displayName(for: rhs)) == .orderedAscending
+            }
+        return Array(sorted.prefix(max(0, limit)))
+    }
+
+    func quickAccessApps(limit: Int = 10) -> [AppItem] {
+        guard limit > 0 else { return [] }
+        let visibleApps = allApps.filter { peekHiddenApps || !hiddenAppIDs.contains($0.id) }
+
+        switch preferences.appearance.quickAccessMode {
+        case .favorites:
+            return Array(favoriteAppsList().prefix(limit))
+
+        case .recentlyUsed:
+            return recentAppsList(limit: limit)
+
+        case .mostUsed:
+            let sorted = visibleApps
+                .filter { (usageStats[$0.id]?.launchCount ?? 0) > 0 }
+                .sorted { lhs, rhs in
+                    let c1 = usageStats[lhs.id]?.launchCount ?? 0
+                    let c2 = usageStats[rhs.id]?.launchCount ?? 0
+                    if c1 != c2 { return c1 > c2 }
+                    return displayName(for: lhs).localizedCaseInsensitiveCompare(displayName(for: rhs)) == .orderedAscending
+                }
+            return Array(sorted.prefix(limit))
+
+        case .recentlyInstalled:
+            let sorted = visibleApps.sorted { lhs, rhs in
+                if lhs.addedDate != rhs.addedDate { return lhs.addedDate > rhs.addedDate }
+                return displayName(for: lhs).localizedCaseInsensitiveCompare(displayName(for: rhs)) == .orderedAscending
+            }
+            return Array(sorted.prefix(limit))
+
+        case .smartMix:
+            var combined: [AppItem] = []
+            var seen: Set<String> = []
+            func appendUnique(_ list: [AppItem]) {
+                for app in list where combined.count < limit {
+                    if seen.insert(app.id).inserted {
+                        combined.append(app)
+                    }
+                }
+            }
+
+            appendUnique(favoriteAppsList())
+            appendUnique(recentAppsList(limit: limit))
+
+            let mostUsed = visibleApps
+                .filter { (usageStats[$0.id]?.launchCount ?? 0) > 0 }
+                .sorted { (usageStats[$0.id]?.launchCount ?? 0) > (usageStats[$1.id]?.launchCount ?? 0) }
+            appendUnique(mostUsed)
+
+            let recentInstalled = visibleApps.sorted { $0.addedDate > $1.addedDate }
+            appendUnique(recentInstalled)
+            return combined
+        }
+    }
+
+    func setDisplayPresentationModeOverride(_ mode: PresentationMode?, forDisplayKey key: String) {
+        updatePreferences { prefs in
+            var profile = prefs.displayProfiles[key] ?? DisplayLayoutProfile()
+            profile.presentationModeOverride = mode
+            if profile.floatingRect == nil && profile.gridColumns == nil && profile.presentationModeOverride == nil {
+                prefs.displayProfiles.removeValue(forKey: key)
+            } else {
+                prefs.displayProfiles[key] = profile
+            }
+        }
+    }
+
     @discardableResult
     func createCustomCategory(name: String, symbolName: String = "tag") -> CustomCategory? {
         let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(StateValidator.maxTitleLength))
@@ -1345,7 +1424,7 @@ final class GlassPadStore {
             customCategoryNamesByAppID: customNamesByApp,
             customizationsByAppID: appCustomizations,
             folderBreadcrumbByAppID: breadcrumbByApp,
-            peekHidden: peekHiddenApps,
+            peekHidden: peekHiddenApps || preferences.includeHiddenAppsInSearch,
             includeSystemSettings: preferences.includeSystemSettingsInSearch,
             includeQuickCommands: preferences.includeQuickCommandsInSearch
         )

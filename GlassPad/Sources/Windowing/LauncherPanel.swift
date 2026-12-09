@@ -178,7 +178,7 @@ final class LauncherPanel: NSPanel {
     private var commandKeyHeld = false
 
     override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
+    override var canBecomeMain: Bool { false }
 
     override func cancelOperation(_ sender: Any?) {
         _ = onKeyAction?(.escape)

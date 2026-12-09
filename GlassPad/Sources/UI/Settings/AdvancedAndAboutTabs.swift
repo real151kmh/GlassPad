@@ -37,9 +37,9 @@ struct AdvancedSettingsTab: View {
                     }
                 }
 
-                DisclosureGroup("Import Classic Launchpad Layout", isExpanded: $showLaunchpadImporter) {
+                DisclosureGroup("Import Classic Launchpad / External Layout", isExpanded: $showLaunchpadImporter) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Reads Apple's legacy Launchpad database read-only to recreate folders and ordering.")
+                        Text("Reads Apple's legacy Launchpad database read-only, or imports JSON layouts from Launchie, LaunchOS, or LaunchNext.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
@@ -49,6 +49,9 @@ struct AdvancedSettingsTab: View {
                             }
                             Button("Choose .db File…") {
                                 chooseLaunchpadDB()
+                            }
+                            Button("Import Launchie / LaunchOS JSON…") {
+                                chooseThirdPartyLayoutJSON()
                             }
                         }
 
@@ -212,6 +215,27 @@ struct AdvancedSettingsTab: View {
         loadLaunchpadPreview(from: url)
     }
 
+    private func chooseThirdPartyLayoutJSON() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.json]
+        panel.prompt = "Preview Import"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let preview = try LaunchpadImporterService.previewThirdPartyJSONImport(
+                from: url,
+                installedAppsByID: store.appsByID
+            )
+            importPreview = preview
+            showBanner("Preview ready: \(preview.folders.count) folders, \(preview.totalMatchedApps) apps matched.", false)
+        } catch {
+            showBanner(error.localizedDescription, true)
+        }
+    }
+
     private func loadLaunchpadPreview(from url: URL) {
         do {
             let preview = try LaunchpadImporterService.previewImport(from: url, installedAppsByID: store.appsByID)
@@ -271,8 +295,8 @@ struct AboutSettingsTab: View {
     @State private var showWhatsNew = false
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "11"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"
         let copyright = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "© 2026 151kmh. All rights reserved."
 
         return VStack(spacing: 14) {

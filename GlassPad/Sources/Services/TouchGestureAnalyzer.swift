@@ -7,10 +7,24 @@ struct TouchFrame: Equatable, Sendable {
     let points: [CGPoint]
 }
 
+/// Direction of an interactive finger-tracked pinch gesture.
+enum InteractivePinchDirection: Equatable, Sendable {
+    case opening
+    case closing
+}
+
+/// Interactive finger-tracking phase emitted continuously while pinching open or closed.
+enum InteractivePinchPhase: Equatable, Sendable {
+    case changed(direction: InteractivePinchDirection, progress: Double, velocity: Double)
+    case ended(direction: InteractivePinchDirection, completed: Bool, progress: Double)
+}
+
 /// Result of feeding a touch frame or magnify delta into `TouchGestureAnalyzer`.
 struct GestureAnalysisOutput: Equatable, Sendable {
     var pinchProgress: Double?
+    var interactivePinch: InteractivePinchPhase?
     var triggered: TrackpadGestureType?
+    var shouldSuppressSystemEvent: Bool = false
 }
 
 /// Pure, deterministic analyzer recognizing multi-finger pinches, swipes, and taps from normalized trackpad frames.
@@ -20,10 +34,15 @@ struct TouchGestureAnalyzer: Sendable {
         case tracking(
             fingerCount: Int,
             startTime: TimeInterval,
+            lastTimestamp: TimeInterval,
             initialSpread: CGFloat,
             initialCentroid: CGPoint,
             lastCentroid: CGPoint,
-            maxFingerCount: Int
+            maxFingerCount: Int,
+            interactiveDirection: InteractivePinchDirection?,
+            interactiveCandidate: TrackpadGestureType?,
+            lastPinchProgress: Double,
+            lastPinchVelocity: Double
         )
     }
 
@@ -44,20 +63,59 @@ struct TouchGestureAnalyzer: Sendable {
     ) -> GestureAnalysisOutput {
         let count = frame.points.count
         guard count >= 3 else {
-            if case .tracking(let fingerCount, let startTime, _, let initialCentroid, let lastCentroid, let maxFingers) = state {
+            if case .tracking(
+                let fingerCount,
+                let startTime,
+                _,
+                _,
+                let initialCentroid,
+                let lastCentroid,
+                let maxFingers,
+                let interactiveDirection,
+                let interactiveCandidate,
+                let lastPinchProgress,
+                let lastPinchVelocity
+            ) = state {
                 state = .idle
+                if let dir = interactiveDirection {
+                    return finalizeEarlyInteractiveRelease(
+                        direction: dir,
+                        candidate: interactiveCandidate,
+                        progress: lastPinchProgress,
+                        velocity: lastPinchVelocity,
+                        timestamp: frame.timestamp
+                    )
+                }
                 return evaluateTouchEnd(
                     fingerCount: max(fingerCount, maxFingers),
                     duration: frame.timestamp - startTime,
                     startCentroid: initialCentroid,
                     endCentroid: lastCentroid,
                     timestamp: frame.timestamp,
-                    config: config,
-                    isLauncherOpen: isLauncherOpen
+                    config: config
                 )
             }
             state = .idle
             return GestureAnalysisOutput()
+        }
+
+        // If the user lifted from 4+ fingers down to 3 fingers during an active interactive pinch, finalize immediately.
+        if count < 4,
+           case .tracking(
+               _, _, _, _, _, _, _,
+               let interactiveDirection?,
+               let interactiveCandidate,
+               let lastPinchProgress,
+               let lastPinchVelocity
+           ) = state {
+            state = .idle
+            return finalizeEarlyInteractiveRelease(
+                direction: interactiveDirection,
+                candidate: interactiveCandidate,
+                progress: lastPinchProgress,
+                velocity: lastPinchVelocity,
+                timestamp: frame.timestamp
+            )
         }
 
         let centroid = Self.centroid(of: frame.points)
@@ -68,74 +126,208 @@ struct TouchGestureAnalyzer: Sendable {
             state = .tracking(
                 fingerCount: count,
                 startTime: frame.timestamp,
+                lastTimestamp: frame.timestamp,
                 initialSpread: max(spread, 0.001),
                 initialCentroid: centroid,
                 lastCentroid: centroid,
-                maxFingerCount: count
+                maxFingerCount: count,
+                interactiveDirection: nil,
+                interactiveCandidate: nil,
+                lastPinchProgress: 0,
+                lastPinchVelocity: 0
             )
-            return GestureAnalysisOutput()
+            let suppressInitial = count >= 4 && Self.shouldSuppress(
+                count: count,
+                isLauncherOpen: isLauncherOpen,
+                spreadRatio: 0,
+                spreadDelta: 0,
+                dx: 0,
+                dy: 0,
+                config: config
+            )
+            return GestureAnalysisOutput(shouldSuppressSystemEvent: suppressInitial)
 
-        case .tracking(let startCount, let startTime, let initialSpread, let initialCentroid, _, let maxFingers):
-            let updatedMax = max(maxFingers, count)
-            state = .tracking(
-                fingerCount: startCount,
-                startTime: startTime,
-                initialSpread: initialSpread,
-                initialCentroid: initialCentroid,
-                lastCentroid: centroid,
-                maxFingerCount: updatedMax
+        case .tracking(
+            let prevFingerCount,
+            let startTime,
+            let prevLastTimestamp,
+            let prevInitialSpread,
+            let prevInitialCentroid,
+            _,
+            let maxFingers,
+            let prevDirection,
+            let prevCandidate,
+            let prevProgress,
+            let prevVelocity
+        ):
+            var effectiveFingerCount = prevFingerCount
+            var effectiveMaxFingers = max(maxFingers, count)
+            var effectiveInitialSpread = prevInitialSpread
+            var effectiveInitialCentroid = prevInitialCentroid
+
+            // Re-baseline staggered 3 -> 4 -> 5 finger landings before an interactive pinch starts.
+            if count > maxFingers && prevDirection == nil && (frame.timestamp - startTime) <= 0.28 {
+                effectiveFingerCount = count
+                effectiveMaxFingers = count
+                effectiveInitialSpread = max(spread, 0.001)
+                effectiveInitialCentroid = centroid
+            }
+
+            let pinchDeltaThreshold = CGFloat(0.32 - config.sensitivity * 0.22)
+            let swipeDeltaThreshold = CGFloat(0.24 - config.sensitivity * 0.14)
+            let spreadDelta = spread - effectiveInitialSpread
+            let spreadRatio = spreadDelta / max(effectiveInitialSpread, 0.08)
+            let dx = centroid.x - effectiveInitialCentroid.x
+            let dy = centroid.y - effectiveInitialCentroid.y
+            let isPinchDominant = abs(spreadDelta) >= hypot(dx, dy) * 0.45
+
+            let suppressFrame = Self.shouldSuppress(
+                count: effectiveMaxFingers,
+                isLauncherOpen: isLauncherOpen,
+                spreadRatio: spreadRatio,
+                spreadDelta: spreadDelta,
+                dx: dx,
+                dy: dy,
+                config: config
             )
 
             guard frame.timestamp - lastTriggerTime > 0.45 else {
-                return GestureAnalysisOutput()
+                state = .tracking(
+                    fingerCount: effectiveFingerCount,
+                    startTime: startTime,
+                    lastTimestamp: frame.timestamp,
+                    initialSpread: effectiveInitialSpread,
+                    initialCentroid: effectiveInitialCentroid,
+                    lastCentroid: centroid,
+                    maxFingerCount: effectiveMaxFingers,
+                    interactiveDirection: nil,
+                    interactiveCandidate: nil,
+                    lastPinchProgress: 0,
+                    lastPinchVelocity: 0
+                )
+                return GestureAnalysisOutput(shouldSuppressSystemEvent: suppressFrame)
             }
 
-            // Sensitivity maps 0.1...1.0 -> pinch ratio threshold 0.30...0.10 (higher sensitivity = smaller pinch needed)
-            let pinchDeltaThreshold = CGFloat(0.32 - config.sensitivity * 0.22)
-            let swipeDeltaThreshold = CGFloat(0.24 - config.sensitivity * 0.14)
+            var activeDirection = prevDirection
+            var activeCandidate = prevCandidate
 
-            let spreadRatio = (spread - initialSpread) / max(initialSpread, 0.04)
-
-            // Pinch In (4 or 5 fingers)
-            if !isLauncherOpen, spreadRatio <= -pinchDeltaThreshold {
-                let candidate: TrackpadGestureType? = updatedMax >= 5 ? .pinchIn5 : (updatedMax == 4 ? .pinchIn4 : nil)
-                if let candidate, config.enabledGestures.contains(candidate) {
-                    lastTriggerTime = frame.timestamp
-                    state = .idle
-                    return GestureAnalysisOutput(pinchProgress: 1.0, triggered: candidate)
+            if activeDirection == nil, count >= 4 {
+                if !isLauncherOpen, spreadRatio <= -0.025, isPinchDominant {
+                    let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchIn5 : .pinchIn4
+                    if config.enabledGestures.contains(candidate) {
+                        activeDirection = .opening
+                        activeCandidate = candidate
+                    }
+                } else if isLauncherOpen,
+                          spreadRatio >= 0.025,
+                          isPinchDominant,
+                          config.enabledGestures.contains(.pinchOutDismiss) {
+                    activeDirection = .closing
+                    activeCandidate = .pinchOutDismiss
                 }
-            }
 
-            // Pinch Out (dismiss when open)
-            if isLauncherOpen, updatedMax >= 4, spreadRatio >= pinchDeltaThreshold,
-               config.enabledGestures.contains(.pinchOutDismiss) {
-                lastTriggerTime = frame.timestamp
-                state = .idle
-                return GestureAnalysisOutput(pinchProgress: 1.0, triggered: .pinchOutDismiss)
-            }
-
-            // 4-finger vertical swipe up / down
-            if updatedMax >= 4 {
-                let dy = centroid.y - initialCentroid.y
-                let dx = centroid.x - initialCentroid.x
-                if abs(dy) > swipeDeltaThreshold && abs(dy) > abs(dx) * 1.4 {
-                    let gesture: TrackpadGestureType = dy < 0 ? .swipeDown4 : .swipeUp4
-                    if config.enabledGestures.contains(gesture) {
-                        lastTriggerTime = frame.timestamp
-                        state = .idle
-                        return GestureAnalysisOutput(pinchProgress: nil, triggered: gesture)
+                if activeDirection == nil && effectiveMaxFingers >= 4 {
+                    if abs(dy) > swipeDeltaThreshold && abs(dy) > abs(dx) * 1.4 {
+                        let gesture: TrackpadGestureType = dy < 0 ? .swipeDown4 : .swipeUp4
+                        if config.enabledGestures.contains(gesture) {
+                            lastTriggerTime = frame.timestamp
+                            state = .idle
+                            return GestureAnalysisOutput(
+                                pinchProgress: nil,
+                                interactivePinch: nil,
+                                triggered: gesture,
+                                shouldSuppressSystemEvent: true
+                            )
+                        }
                     }
                 }
             }
 
-            // Continuous pinch progress feedback for interactive scaling
-            if updatedMax >= 4 && spreadRatio < -0.02 {
-                let progress = min(1.0, max(0.0, Double(-spreadRatio / pinchDeltaThreshold)))
-                return GestureAnalysisOutput(pinchProgress: progress, triggered: nil)
+            if let dir = activeDirection {
+                var candidate = activeCandidate
+                if dir == .opening && effectiveMaxFingers >= 5 && config.enabledGestures.contains(.pinchIn5) {
+                    candidate = .pinchIn5
+                }
+
+                let rawProgress = dir == .opening
+                    ? Double(-spreadRatio / pinchDeltaThreshold)
+                    : Double(spreadRatio / pinchDeltaThreshold)
+                let progress = min(1.0, max(0.0, rawProgress))
+                let dt = max(frame.timestamp - prevLastTimestamp, 0.004)
+                let velocity = (progress - prevProgress) / dt
+
+                if rawProgress >= 1.0 {
+                    lastTriggerTime = frame.timestamp
+                    state = .idle
+                    return GestureAnalysisOutput(
+                        pinchProgress: 1.0,
+                        interactivePinch: .ended(direction: dir, completed: true, progress: 1.0),
+                        triggered: candidate,
+                        shouldSuppressSystemEvent: true
+                    )
+                }
+
+                state = .tracking(
+                    fingerCount: effectiveFingerCount,
+                    startTime: startTime,
+                    lastTimestamp: frame.timestamp,
+                    initialSpread: effectiveInitialSpread,
+                    initialCentroid: effectiveInitialCentroid,
+                    lastCentroid: centroid,
+                    maxFingerCount: effectiveMaxFingers,
+                    interactiveDirection: dir,
+                    interactiveCandidate: candidate,
+                    lastPinchProgress: progress,
+                    lastPinchVelocity: velocity
+                )
+                return GestureAnalysisOutput(
+                    pinchProgress: progress,
+                    interactivePinch: .changed(direction: dir, progress: progress, velocity: velocity),
+                    triggered: nil,
+                    shouldSuppressSystemEvent: true
+                )
             }
 
-            return GestureAnalysisOutput()
+            state = .tracking(
+                fingerCount: effectiveFingerCount,
+                startTime: startTime,
+                lastTimestamp: frame.timestamp,
+                initialSpread: effectiveInitialSpread,
+                initialCentroid: effectiveInitialCentroid,
+                lastCentroid: centroid,
+                maxFingerCount: effectiveMaxFingers,
+                interactiveDirection: nil,
+                interactiveCandidate: nil,
+                lastPinchProgress: prevProgress,
+                lastPinchVelocity: prevVelocity
+            )
+            return GestureAnalysisOutput(shouldSuppressSystemEvent: suppressFrame)
         }
+    }
+
+    private mutating func finalizeEarlyInteractiveRelease(
+        direction: InteractivePinchDirection,
+        candidate: TrackpadGestureType?,
+        progress: Double,
+        velocity: Double,
+        timestamp: TimeInterval
+    ) -> GestureAnalysisOutput {
+        let shouldCommit = progress >= 0.42 || (progress >= 0.18 && velocity >= 1.6)
+        if shouldCommit {
+            lastTriggerTime = timestamp
+            return GestureAnalysisOutput(
+                pinchProgress: 1.0,
+                interactivePinch: .ended(direction: direction, completed: true, progress: progress),
+                triggered: candidate,
+                shouldSuppressSystemEvent: true
+            )
+        }
+        return GestureAnalysisOutput(
+            pinchProgress: 0.0,
+            interactivePinch: .ended(direction: direction, completed: false, progress: progress),
+            triggered: nil,
+            shouldSuppressSystemEvent: true
+        )
     }
 
     private mutating func evaluateTouchEnd(
@@ -144,8 +336,7 @@ struct TouchGestureAnalyzer: Sendable {
         startCentroid: CGPoint,
         endCentroid: CGPoint,
         timestamp: TimeInterval,
-        config: GestureConfiguration,
-        isLauncherOpen: Bool
+        config: GestureConfiguration
     ) -> GestureAnalysisOutput {
         guard timestamp - lastTriggerTime > 0.35 else {
             return GestureAnalysisOutput()
@@ -160,7 +351,7 @@ struct TouchGestureAnalyzer: Sendable {
 
         if fingerCount >= 4 && config.enabledGestures.contains(.tap4) {
             lastTriggerTime = timestamp
-            return GestureAnalysisOutput(pinchProgress: nil, triggered: .tap4)
+            return GestureAnalysisOutput(pinchProgress: nil, interactivePinch: nil, triggered: .tap4, shouldSuppressSystemEvent: true)
         }
 
         if fingerCount == 3 && config.enabledGestures.contains(.doubleTap3) {
@@ -168,7 +359,7 @@ struct TouchGestureAnalyzer: Sendable {
                 threeFingerTapCount = 0
                 lastThreeFingerTapEndTime = -10
                 lastTriggerTime = timestamp
-                return GestureAnalysisOutput(pinchProgress: nil, triggered: .doubleTap3)
+                return GestureAnalysisOutput(pinchProgress: nil, interactivePinch: nil, triggered: .doubleTap3, shouldSuppressSystemEvent: false)
             } else {
                 threeFingerTapCount = 1
                 lastThreeFingerTapEndTime = timestamp
@@ -176,6 +367,60 @@ struct TouchGestureAnalyzer: Sendable {
         }
 
         return GestureAnalysisOutput()
+    }
+
+    /// Conservatively suppresses macOS system gestures only for 4/5-finger motions matching GlassPad's active state and enabled triggers.
+    static func shouldSuppress(
+        count: Int,
+        isLauncherOpen: Bool,
+        spreadRatio: CGFloat,
+        spreadDelta: CGFloat,
+        dx: CGFloat,
+        dy: CGFloat,
+        config: GestureConfiguration
+    ) -> Bool {
+        guard count >= 4 else { return false }
+
+        // Never block 4-finger horizontal Space switching when horizontal translation dominates.
+        if abs(dx) > abs(dy) * 1.35 && abs(dx) > 0.015 && abs(spreadDelta) < abs(dx) * 0.5 {
+            return false
+        }
+
+        if spreadRatio < -0.01 {
+            guard !isLauncherOpen else { return false }
+            let candidate: TrackpadGestureType = count >= 5 ? .pinchIn5 : .pinchIn4
+            if config.enabledGestures.contains(candidate) || (count >= 5 && config.enabledGestures.contains(.pinchIn4)) {
+                return true
+            }
+        }
+
+        if spreadRatio > 0.01 {
+            return isLauncherOpen && config.enabledGestures.contains(.pinchOutDismiss)
+        }
+
+        if dy < -0.01 && abs(dy) > abs(dx) && config.enabledGestures.contains(.swipeDown4) {
+            return true
+        }
+
+        if dy > 0.01 && abs(dy) > abs(dx) && config.enabledGestures.contains(.swipeUp4) {
+            return true
+        }
+
+        if abs(spreadRatio) <= 0.01 && hypot(dx, dy) <= 0.015 {
+            if config.enabledGestures.contains(.tap4)
+                || config.enabledGestures.contains(.swipeDown4)
+                || config.enabledGestures.contains(.swipeUp4) {
+                return true
+            }
+            if !isLauncherOpen && (config.enabledGestures.contains(.pinchIn4) || config.enabledGestures.contains(.pinchIn5)) {
+                return true
+            }
+            if isLauncherOpen && config.enabledGestures.contains(.pinchOutDismiss) {
+                return true
+            }
+        }
+
+        return false
     }
 
     static func centroid(of points: [CGPoint]) -> CGPoint {

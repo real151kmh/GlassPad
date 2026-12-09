@@ -253,6 +253,7 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
 
     var includeSystemSettingsInSearch: Bool = true
     var includeQuickCommandsInSearch: Bool = false
+    var includeHiddenAppsInSearch: Bool = false
     var hasCompletedOnboarding: Bool = false
     var lastSeenWhatsNewVersion: String?
     var tombstoneGraceHours: Int = 24
@@ -355,7 +356,7 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         case autoDismissOnClickOutside, autoDismissOnLaunch, snapFloatingToCenter
         case floatingDynamicAutoHeight, rememberLastSearchAndCategory
         case floatingWindowRect, floatingWindowRectsByDisplay, displayProfiles
-        case includeSystemSettingsInSearch, includeQuickCommandsInSearch, hasCompletedOnboarding
+        case includeSystemSettingsInSearch, includeQuickCommandsInSearch, includeHiddenAppsInSearch, hasCompletedOnboarding
         case lastSeenWhatsNewVersion, tombstoneGraceHours, idleMemoryTrimMinutes, recentSearchQueries
         case appearance, gestures, activeThemeProfileID, customScanDirectories
         case showSettingsInDockWhenOpen, directLaunchOpensSettings, dockShortcutPath
@@ -386,6 +387,7 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         displayProfiles = try c.decodeIfPresent([String: DisplayLayoutProfile].self, forKey: .displayProfiles) ?? [:]
         includeSystemSettingsInSearch = try c.decodeIfPresent(Bool.self, forKey: .includeSystemSettingsInSearch) ?? d.includeSystemSettingsInSearch
         includeQuickCommandsInSearch = try c.decodeIfPresent(Bool.self, forKey: .includeQuickCommandsInSearch) ?? d.includeQuickCommandsInSearch
+        includeHiddenAppsInSearch = try c.decodeIfPresent(Bool.self, forKey: .includeHiddenAppsInSearch) ?? d.includeHiddenAppsInSearch
         hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? d.hasCompletedOnboarding
         lastSeenWhatsNewVersion = try c.decodeIfPresent(String.self, forKey: .lastSeenWhatsNewVersion)
         tombstoneGraceHours = try c.decodeIfPresent(Int.self, forKey: .tombstoneGraceHours) ?? d.tombstoneGraceHours
@@ -436,6 +438,7 @@ struct GlassPadPreferences: Codable, Equatable, Sendable {
         try c.encode(displayProfiles, forKey: .displayProfiles)
         try c.encode(includeSystemSettingsInSearch, forKey: .includeSystemSettingsInSearch)
         try c.encode(includeQuickCommandsInSearch, forKey: .includeQuickCommandsInSearch)
+        try c.encode(includeHiddenAppsInSearch, forKey: .includeHiddenAppsInSearch)
         try c.encode(hasCompletedOnboarding, forKey: .hasCompletedOnboarding)
         try c.encodeIfPresent(lastSeenWhatsNewVersion, forKey: .lastSeenWhatsNewVersion)
         try c.encode(tombstoneGraceHours, forKey: .tombstoneGraceHours)

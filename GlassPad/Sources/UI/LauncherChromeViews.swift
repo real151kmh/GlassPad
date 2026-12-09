@@ -320,7 +320,7 @@ private struct CategoryPillButton: View {
     }
 }
 
-/// Optional Pinned Favorites Mini-Dock shelf.
+/// Optional Quick Access Mini-Dock shelf showing smart mix, favorites, recents, most used, or recently installed apps.
 struct LauncherFavoritesShelfView: View {
     let store: GlassPadStore
     let onLaunchApp: (AppItem, Bool) -> Void
@@ -328,17 +328,18 @@ struct LauncherFavoritesShelfView: View {
     private var appearance: AppearanceSettings { store.preferences.appearance }
 
     var body: some View {
-        let favs = store.favoriteAppsList()
-        if !favs.isEmpty {
+        let items = store.quickAccessApps(limit: 10)
+        if !items.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    Image(systemName: "star.fill")
+                    Image(systemName: appearance.quickAccessMode.symbolName)
                         .font(.caption)
-                        .foregroundStyle(.yellow)
+                        .foregroundStyle(appearance.quickAccessMode == .favorites ? Color.yellow : Color.secondary)
                         .padding(.leading, 4)
+                        .help("Quick Access: \(appearance.quickAccessMode.displayName)")
                         .accessibilityHidden(true)
 
-                    ForEach(favs.prefix(10)) { app in
+                    ForEach(items) { app in
                         Button {
                             onLaunchApp(app, NSEvent.modifierFlags.contains(.option))
                         } label: {
@@ -353,7 +354,7 @@ struct LauncherFavoritesShelfView: View {
                             .background(Color.primary.opacity(0.06), in: Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Favorite: \(store.displayName(for: app))")
+                        .accessibilityLabel("\(appearance.quickAccessMode.displayName): \(store.displayName(for: app))")
                     }
                 }
                 .padding(.horizontal, 10)

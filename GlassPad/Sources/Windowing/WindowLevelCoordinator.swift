@@ -5,39 +5,41 @@ import QuartzCore
 
 /// Pure window-stacking policy keeping GlassPad, Settings, and system auxiliary panels harmonized.
 enum WindowLevelPolicy: Sendable {
-    static var fullscreenLauncherLevel: NSWindow.Level {
-        NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 1)
+    static var floatingLauncherLevel: NSWindow.Level {
+        NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1)
     }
 
-    /// Resolves GlassPad's launcher window level based on mode and whether Settings is open.
+    static var fullscreenLauncherLevel: NSWindow.Level {
+        NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 2)
+    }
+
+    /// Resolves GlassPad's launcher window level based on mode and whether Settings preview is active.
     ///
-    /// When Settings is open in Floating mode, both windows share `.normal` (`0`) so standard macOS
-    /// layering works naturally and `NSColorPanel` (`.floating`) sits cleanly on top of both.
+    /// During Settings live preview, both floating/fullscreen preview panels step down to `.floating`
+    /// while Settings moves one level above them. In normal launcher use, GlassPad renders strictly above
+    /// regular apps, always-on-top floating windows, Dock, and status items.
     static func resolvedLauncherLevel(mode: PresentationMode, settingsOpen: Bool) -> NSWindow.Level {
         if settingsOpen {
-            switch mode {
-            case .floating:
-                return .normal
-            case .fullscreen:
-                return .floating
-            }
+            return .floating
         }
         switch mode {
         case .floating:
-            return .floating
+            return floatingLauncherLevel
         case .fullscreen:
             return fullscreenLauncherLevel
         }
     }
 
-    /// Resolves GlassPad Settings' level: `.normal` unless GlassPad is currently previewed in Fullscreen mode.
+    /// Resolves GlassPad Settings' level: `.normal` unless GlassPad is actively previewed alongside Settings.
     static func resolvedSettingsLevel(
         launcherLevel: NSWindow.Level?,
         launcherVisible: Bool,
-        launcherIsFullscreen: Bool
+        launcherIsFullscreen: Bool,
+        isSettingsPreview: Bool = true
     ) -> NSWindow.Level {
-        guard launcherVisible, launcherIsFullscreen else { return .normal }
-        let base = launcherLevel ?? .floating
+        guard launcherVisible, isSettingsPreview || launcherIsFullscreen, let base = launcherLevel else {
+            return .normal
+        }
         return NSWindow.Level(rawValue: base.rawValue + 1)
     }
 
@@ -360,11 +362,12 @@ final class CenterSnapGuideOverlay {
             from: 0.0,
             to: 1.0,
             duration: 0.14,
-            easeIn: false
-        ) { [weak self] in
-            guard let self, self.animationToken == token, self.isShowing else { return }
-            self.previewPanel?.alphaValue = 1.0
-        }
+            easeIn: false,
+            completion: { [weak self] in
+                guard let self, self.animationToken == token, self.isShowing else { return }
+                self.previewPanel?.alphaValue = 1.0
+            }
+        )
     }
 
     func hideImmediately(animated: Bool = true) {
@@ -409,13 +412,14 @@ final class CenterSnapGuideOverlay {
             from: previewPanel.alphaValue,
             to: 0.0,
             duration: 0.14,
-            easeIn: true
-        ) { [weak self] in
-            guard let self, self.animationToken == token, !self.isShowing else { return }
-            self.resetLayerTransform(self.cardContainer?.layer)
-            self.previewPanel?.orderOut(nil)
-            self.previewPanel?.alphaValue = 1.0
-        }
+            easeIn: true,
+            completion: { [weak self] in
+                guard let self, self.animationToken == token, !self.isShowing else { return }
+                self.resetLayerTransform(self.cardContainer?.layer)
+                self.previewPanel?.orderOut(nil)
+                self.previewPanel?.alphaValue = 1.0
+            }
+        )
     }
 
     private func layoutCard(in size: NSSize, cornerRadius: CGFloat) {
@@ -468,7 +472,9 @@ final class CenterSnapGuideOverlay {
         created.isFloatingPanel = true
         created.hidesOnDeactivate = false
         created.isReleasedWhenClosed = false
-        created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient, .ignoresCycle]
+        created.isExcludedFromWindowsMenu = true
+        created.animationBehavior = .none
 
         let root = NSView(frame: .zero)
         root.wantsLayer = true
@@ -733,6 +739,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
     private var duration: CFTimeInterval = 0.18
     private var startTimestamp: CFTimeInterval = 0
     private var useEaseIn: Bool = false
+    private var onProgress: (@MainActor (_ eased: CGFloat) -> Void)?
     private var completion: (@MainActor () -> Void)?
 
     func animate(
@@ -741,6 +748,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         to targetAlpha: CGFloat,
         duration: CFTimeInterval,
         easeIn: Bool = false,
+        onProgress: (@MainActor (_ eased: CGFloat) -> Void)? = nil,
         completion: (@MainActor () -> Void)? = nil
     ) {
         cancel(invokeCompletion: false)
@@ -749,6 +757,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if reduceMotion || duration <= 0.01 || abs(resolvedFrom - targetAlpha) < 0.005 {
             window.alphaValue = targetAlpha
+            onProgress?(1.0)
             completion?()
             return
         }
@@ -760,6 +769,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         self.duration = duration
         self.startTimestamp = 0
         self.useEaseIn = easeIn
+        self.onProgress = onProgress
         self.completion = completion
 
         let link = window.displayLink(target: self, selector: #selector(handleTick(_:)))
@@ -775,6 +785,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         }
         let finish = completion
         completion = nil
+        onProgress = nil
         window = nil
         startTimestamp = 0
         if invokeCompletion {
@@ -789,16 +800,22 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         }
 
         if startTimestamp <= 0 {
-            startTimestamp = link.timestamp
+            let frameStep = min(0.016, max(0.001, link.targetTimestamp - link.timestamp))
+            startTimestamp = link.timestamp - frameStep
         }
 
         let elapsed = max(0, link.timestamp - startTimestamp)
         let linear = min(1.0, elapsed / max(0.016, duration))
-        let eased = useEaseIn ? (linear * linear * linear) : (1.0 - pow(1.0 - linear, 3.0))
+        let eased = useEaseIn
+            ? (1.0 - (1.0 - linear) * (1.0 - linear))
+            : (1.0 - pow(1.0 - linear, 3.0))
+        let progressCallback = onProgress
         window.alphaValue = fromAlpha + (toAlpha - fromAlpha) * CGFloat(eased)
+        progressCallback?(CGFloat(eased))
 
         if linear >= 1.0 {
             window.alphaValue = toAlpha
+            progressCallback?(1.0)
             cancel(invokeCompletion: true)
         }
     }

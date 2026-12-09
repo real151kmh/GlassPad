@@ -198,9 +198,38 @@ struct GeneralSettingsTab: View {
                         }
                     }
                 }
+
+                DisclosureGroup("Per-Display Mode Overrides") {
+                    ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { index, screen in
+                        let key = displayKey(for: screen)
+                        let currentOverride = store.preferences.displayProfiles[key]?.presentationModeOverride
+                        Picker(
+                            "\(screen.localizedName) (\(index == 0 ? "Primary" : "Display \(index + 1)"))",
+                            selection: Binding<PresentationMode?>(
+                                get: { currentOverride },
+                                set: { next in
+                                    store.setDisplayPresentationModeOverride(next, forDisplayKey: key)
+                                }
+                            )
+                        ) {
+                            Text("Follow Global").tag(PresentationMode?.none)
+                            ForEach(PresentationMode.allCases) { mode in
+                                Text(mode.displayName).tag(PresentationMode?.some(mode))
+                            }
+                        }
+                    }
+                }
             }
 
             Section("Search") {
+                Toggle(
+                    "Include hidden apps in search results",
+                    isOn: Binding(
+                        get: { store.preferences.includeHiddenAppsInSearch },
+                        set: { val in store.updatePreferences { $0.includeHiddenAppsInSearch = val } }
+                    )
+                )
+
                 Toggle(
                     "Include macOS System Settings panes",
                     isOn: Binding(
@@ -293,5 +322,12 @@ struct GeneralSettingsTab: View {
         } catch {
             showBanner(error.localizedDescription, true)
         }
+    }
+
+    private func displayKey(for screen: NSScreen) -> String {
+        guard let screenNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            return "default"
+        }
+        return "display-\(screenNumber.uint32Value)"
     }
 }

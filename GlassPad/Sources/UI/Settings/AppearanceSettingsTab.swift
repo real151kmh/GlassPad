@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct AppearanceSettingsTab: View {
     @Bindable var store: GlassPadStore
@@ -178,6 +179,62 @@ struct AppearanceSettingsTab: View {
                         supportsOpacity: false
                     )
                     .labelsHidden()
+                }
+
+                Picker(
+                    "Backdrop",
+                    selection: Binding(
+                        get: { appearance.backdropSource },
+                        set: { source in store.updatePreferences { $0.appearance.backdropSource = source } }
+                    )
+                ) {
+                    ForEach(BackdropSource.allCases) { source in
+                        Text(source.displayName).tag(source)
+                    }
+                }
+
+                if appearance.backdropSource != .liveWindowBlur {
+                    sliderRow(
+                        title: "Backdrop Image Blur",
+                        value: Binding(
+                            get: { appearance.backdropImageBlur },
+                            set: { v in store.updatePreferences { $0.appearance.backdropImageBlur = v } }
+                        ),
+                        range: 0.0...1.0,
+                        unit: "%"
+                    )
+                }
+
+                if appearance.backdropSource == .customImage {
+                    HStack(spacing: 10) {
+                        Text(
+                            appearance.customBackdropPath.map { URL(fileURLWithPath: $0).lastPathComponent }
+                                ?? "No custom image selected"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                        Spacer()
+
+                        if appearance.customBackdropPath != nil {
+                            Button("Clear") {
+                                let oldPath = store.preferences.appearance.customBackdropPath
+                                store.updatePreferences {
+                                    $0.appearance.customBackdropPath = nil
+                                    $0.appearance.backdropSource = .liveWindowBlur
+                                }
+                                BackdropImageService.clearCustomBackdrop(at: oldPath)
+                            }
+                            .font(.caption)
+                        }
+
+                        Button("Choose Image…") {
+                            chooseCustomBackdropImage()
+                        }
+                        .font(.caption)
+                    }
                 }
 
                 DisclosureGroup("Fine-Tune Glass & Fullscreen Backdrop", isExpanded: $showGlassFineTuning) {
@@ -413,6 +470,31 @@ struct AppearanceSettingsTab: View {
             green: Double(ns.greenComponent),
             blue: Double(ns.blueComponent)
         )
+    }
+
+    private func chooseCustomBackdropImage() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.image]
+        panel.prompt = "Set Backdrop"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let previousPath = store.preferences.appearance.customBackdropPath
+            let savedURL = try BackdropImageService.importCustomBackdrop(from: url)
+            store.updatePreferences {
+                $0.appearance.customBackdropPath = savedURL.path
+                $0.appearance.backdropSource = .customImage
+            }
+            if let previousPath, previousPath != savedURL.path {
+                BackdropImageService.clearCustomBackdrop(at: previousPath)
+            }
+            showBanner("Updated custom backdrop image.", false)
+        } catch {
+            showBanner(error.localizedDescription, true)
+        }
     }
 }
 

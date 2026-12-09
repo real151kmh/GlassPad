@@ -7,7 +7,7 @@ final class WindowZOrderAndPagingTests: XCTestCase {
     func testSettingsWindowLevelAlwaysExceedsVisibleLauncherPanelLevel() {
         // Hidden launcher -> Settings runs at standard .normal level
         XCTAssertEqual(
-            SettingsWindowController.resolvedWindowLevel(launcherLevel: .floating, launcherVisible: false, launcherIsFullscreen: false),
+            SettingsWindowController.resolvedWindowLevel(launcherLevel: WindowLevelPolicy.floatingLauncherLevel, launcherVisible: false, launcherIsFullscreen: false),
             .normal
         )
         XCTAssertEqual(
@@ -15,14 +15,30 @@ final class WindowZOrderAndPagingTests: XCTestCase {
             .normal
         )
 
-        // Floating preview while Settings open -> both share .normal so NSColorPanel (.floating) stays above both
+        // Visible floating launcher outside Settings preview -> Settings stays .normal (never blocks other apps/System Settings)
+        let normalFloatingLauncher = WindowLevelPolicy.resolvedLauncherLevel(mode: .floating, settingsOpen: false)
+        XCTAssertEqual(normalFloatingLauncher.rawValue, Int(CGWindowLevelForKey(.statusWindow)) + 1)
         XCTAssertEqual(
-            WindowLevelPolicy.resolvedLauncherLevel(mode: .floating, settingsOpen: true),
+            SettingsWindowController.resolvedWindowLevel(
+                launcherLevel: normalFloatingLauncher,
+                launcherVisible: true,
+                launcherIsFullscreen: false,
+                isSettingsPreview: false
+            ),
             .normal
         )
+
+        // Floating preview while Settings open -> launcher is .floating and Settings sits strictly above it
+        let floatingPreviewLauncher = WindowLevelPolicy.resolvedLauncherLevel(mode: .floating, settingsOpen: true)
+        XCTAssertEqual(floatingPreviewLauncher, .floating)
         XCTAssertEqual(
-            SettingsWindowController.resolvedWindowLevel(launcherLevel: .normal, launcherVisible: true, launcherIsFullscreen: false),
-            .normal
+            SettingsWindowController.resolvedWindowLevel(
+                launcherLevel: floatingPreviewLauncher,
+                launcherVisible: true,
+                launcherIsFullscreen: false,
+                isSettingsPreview: true
+            ).rawValue,
+            NSWindow.Level.floating.rawValue + 1
         )
 
         // Fullscreen preview while Settings open -> launcher is .floating, Settings is .floating + 1
@@ -31,14 +47,15 @@ final class WindowZOrderAndPagingTests: XCTestCase {
         let fullscreenSettingsLevel = SettingsWindowController.resolvedWindowLevel(
             launcherLevel: fullscreenPreviewLauncher,
             launcherVisible: true,
-            launcherIsFullscreen: true
+            launcherIsFullscreen: true,
+            isSettingsPreview: true
         )
         XCTAssertEqual(fullscreenSettingsLevel.rawValue, NSWindow.Level.floating.rawValue + 1)
         XCTAssertGreaterThan(fullscreenSettingsLevel.rawValue, fullscreenPreviewLauncher.rawValue)
 
-        // Normal fullscreen launcher (Settings closed) -> mainMenuWindow + 1
+        // Normal fullscreen launcher (Settings closed) -> statusWindow + 2
         let fullscreenLauncherLevel = WindowLevelPolicy.resolvedLauncherLevel(mode: .fullscreen, settingsOpen: false)
-        XCTAssertEqual(fullscreenLauncherLevel.rawValue, Int(CGWindowLevelForKey(.mainMenuWindow)) + 1)
+        XCTAssertEqual(fullscreenLauncherLevel.rawValue, Int(CGWindowLevelForKey(.statusWindow)) + 2)
         XCTAssertEqual(
             WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .floating, highestAppWindowLevel: fullscreenSettingsLevel).rawValue,
             fullscreenSettingsLevel.rawValue + 2
@@ -51,6 +68,14 @@ final class WindowZOrderAndPagingTests: XCTestCase {
             WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .modalPanel, highestAppWindowLevel: .normal),
             .modalPanel
         )
+
+        // Collection behavior keeps launcher out of Mission Control, Exposé, and Cmd+` window cycling
+        let behavior = LauncherWindowController.launcherCollectionBehavior
+        XCTAssertTrue(behavior.contains(.canJoinAllSpaces))
+        XCTAssertTrue(behavior.contains(.fullScreenAuxiliary))
+        XCTAssertTrue(behavior.contains(.stationary))
+        XCTAssertTrue(behavior.contains(.transient))
+        XCTAssertTrue(behavior.contains(.ignoresCycle))
     }
 
     func testFloatingWindowSnapperBehavior() {
@@ -318,27 +343,32 @@ final class WindowZOrderAndPagingTests: XCTestCase {
     @MainActor
     func testChangelogCoversFullZeroBetaToOneZeroTimeline() {
         let log = WhatsNewSheet.fullChangelog
-        XCTAssertEqual(log.count, 11)
-        XCTAssertEqual(log.first?.version, "1.0.0")
-        XCTAssertEqual(log.first?.build, 11)
+        XCTAssertEqual(log.count, 12)
+        XCTAssertEqual(log.first?.version, "1.1.0")
+        XCTAssertEqual(log.first?.build, 12)
         XCTAssertEqual(log.first?.channel, .stable)
         XCTAssertEqual(log.first?.isBeta, false)
         XCTAssertEqual(log.first?.isPrerelease, false)
 
-        XCTAssertEqual(log[1].version, "0.9.1-rc.2")
-        XCTAssertEqual(log[1].build, 10)
-        XCTAssertEqual(log[1].channel, .releaseCandidate)
-        XCTAssertTrue(log[1].isPrerelease)
+        XCTAssertEqual(log[1].version, "1.0.0")
+        XCTAssertEqual(log[1].build, 11)
+        XCTAssertEqual(log[1].channel, .stable)
+        XCTAssertFalse(log[1].isPrerelease)
 
-        XCTAssertEqual(log[2].version, "0.9.0-rc.1")
-        XCTAssertEqual(log[2].build, 9)
+        XCTAssertEqual(log[2].version, "0.9.1-rc.2")
+        XCTAssertEqual(log[2].build, 10)
         XCTAssertEqual(log[2].channel, .releaseCandidate)
         XCTAssertTrue(log[2].isPrerelease)
 
+        XCTAssertEqual(log[3].version, "0.9.0-rc.1")
+        XCTAssertEqual(log[3].build, 9)
+        XCTAssertEqual(log[3].channel, .releaseCandidate)
+        XCTAssertTrue(log[3].isPrerelease)
+
         XCTAssertEqual(log.last?.version, "0.1.0-beta.1")
         XCTAssertEqual(log.last?.build, 1)
-        XCTAssertEqual(log.map(\.build), Array((1...11).reversed()))
-        XCTAssertTrue(log.dropFirst(3).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
+        XCTAssertEqual(log.map(\.build), Array((1...12).reversed()))
+        XCTAssertTrue(log.dropFirst(4).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
         XCTAssertTrue(log.allSatisfy { !$0.summary.isEmpty && !$0.changes.isEmpty })
     }
 

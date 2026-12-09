@@ -278,7 +278,40 @@ struct FuzzySearchEngine: Sendable {
         return bestScore
     }
 
-    private func scoreField(rawCandidate: String, normalizedQuery: String, weight: Double) -> Double? {
+    private func scoreField(
+        rawCandidate: String,
+        normalizedQuery: String,
+        weight: Double,
+        allowTransliteration: Bool = true
+    ) -> Double? {
+        let directScore = scoreDirectField(
+            rawCandidate: rawCandidate,
+            normalizedQuery: normalizedQuery,
+            weight: weight
+        )
+
+        guard allowTransliteration, let latin = transliteratedLatin(rawCandidate) else {
+            return directScore
+        }
+
+        let spacedScore = scoreDirectField(
+            rawCandidate: latin,
+            normalizedQuery: normalizedQuery,
+            weight: weight * 0.92
+        )
+        let collapsedLatin = latin.replacingOccurrences(of: " ", with: "")
+        let collapsedScore = collapsedLatin != latin
+            ? scoreDirectField(
+                rawCandidate: collapsedLatin,
+                normalizedQuery: normalizedQuery,
+                weight: weight * 0.92
+            )
+            : nil
+
+        return [directScore, spacedScore, collapsedScore].compactMap { $0 }.max()
+    }
+
+    private func scoreDirectField(rawCandidate: String, normalizedQuery: String, weight: Double) -> Double? {
         let candidate = normalize(rawCandidate)
         guard !candidate.isEmpty else { return nil }
 
@@ -429,6 +462,21 @@ struct FuzzySearchEngine: Sendable {
     private func normalize(_ input: String) -> String {
         input.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func transliteratedLatin(_ input: String) -> String? {
+        guard input.unicodeScalars.contains(where: { !$0.isASCII }) else {
+            return nil
+        }
+        let transformed = input
+            .applyingTransform(.toLatin, reverse: false)?
+            .applyingTransform(.stripDiacritics, reverse: false)?
+            .lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let transformed, !transformed.isEmpty, transformed != normalize(input) else {
+            return nil
+        }
+        return transformed
     }
 
     private func usageBoost(for record: AppUsageRecord?) -> Double {

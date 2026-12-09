@@ -8,13 +8,13 @@
 
 Made by **151kmh**
 
-![Version](https://img.shields.io/badge/Version-1.0.0%20(Build%2011)-0A84FF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.1.0%20(Build%2012)-0A84FF?style=flat-square)
 ![Platform](https://img.shields.io/badge/macOS-14.0%2B-1C1C1E?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Universal-arm64%20%2B%20x86__64-30D158?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-FA7343?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Network-Zero%20Entitlements%20%E2%80%A2%20Offline-5E5CE6?style=flat-square)
 
-[Download v1.0.0 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.0.0) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
+[Download v1.1.0 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.1.0) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
 
 </div>
 
@@ -49,14 +49,16 @@ Made by **151kmh**
 
 ## Features
 
-### Native Liquid Glass & Windowing
+### Native Liquid Glass, Backdrops & Windowing
 - **3 Selectable Glass Eras:** Switch live between **macOS 27 (Refined Glass)**, **macOS 26 (Tahoe Liquid Glass)** (`NSGlassEffectView` / `.glassEffect`), and **Classic Frosted** (`NSVisualEffectView` `.hudWindow`), with Light/Dark calibration and real behind-window backdrop diffusion.
-- **Floating Panel & Fullscreen Overlay (`⌘M`):** Remembered per-display size and position, cursor-aware multi-monitor placement, optional dynamic search height, and smooth `120Hz` GPU scale/alpha open & close animations.
+- **Desktop Wallpaper & Custom Image Backdrops:** Choose between **Live Window Blur**, your live macOS **Desktop Wallpaper**, or a **Custom Image** with adjustable `CoreImage` Gaussian blur in Settings → Appearance.
+- **Floating Panel, Fullscreen Overlay (`⌘M`) & Per-Display Modes:** Remembered per-display size/position and presentation mode overrides (`Follow Global`, `Floating`, `Fullscreen`), cursor-aware multi-monitor placement, exclusion from Mission Control/Exposé/`Cmd+``, high-priority z-ordering above regular windows, and synchronized `120Hz` GPU open/close animations.
 - **Consistent Drag Chrome & Windows-Style Center Snap:** Grab anywhere across the `68pt` top chrome band or `24pt` side gutters (while preserving `7pt` perimeter resize edges). Drag near the screen center (`64pt` arm / `88pt` disarm hysteresis) or flick up to the top-center edge to reveal a frosted **Snap to Center** preview card directly beneath the window; hold `⌥` to bypass snapping, double-click the header, or press `⌥⌘C`.
 - **Accessibility Aware:** Automatically adapts to macOS *Reduce Transparency* and *Reduce Motion*.
 
-### Dot-Less Dock Shortcut & Separate Settings App Mode
+### Dot-Less Dock Shortcut, Dock Quick Menu & Separate Settings Mode
 - **Behaves Like Apple's Built-In Apps Shortcut:** GlassPad embeds a native `LSUIElement = true` helper bundle ([`GlassPad Launcher.app`](GlassPadShortcut/main.swift), `com.151kmh.GlassPad.Launcher`) inside `Contents/Library/`. Pinning it to the Dock gives you a one-click launcher icon with **no running dot** and **no Quit/Close Dock menu**.
+- **Native Dock Quick-Launch Menu:** Right-clicking GlassPad in the Dock reveals **Open/Hide GlassPad**, **Recently Used**, **Favorites**, **Spaces**, presentation mode toggle, and **Settings…**.
 - **Separate Settings App on the Dock:** Enable **Show Settings as a separate app in Dock** and **Open Settings when launching GlassPad.app directly** (or click **Use Separate Mode** in Settings → General) so clicking `/Applications/GlassPad.app` opens GlassPad Settings as its own regular Dock app (`⌘Tab` + Dock dot) while your dot-less `GlassPad Launcher` shortcut controls the app grid.
 
 ### Sustained 120Hz ProMotion Performance
@@ -68,13 +70,15 @@ Made by **151kmh**
 - **Automatic Live Discovery:** Scans `/Applications`, `/System/Applications`, `/System/Cryptexes/App/System/Applications`, `/System/Applications/Utilities`, `~/Applications` (including Safari/Chrome/Edge/Brave web apps and Wine/CrossOver/Steam wrappers), plus user-configured custom directories via `FSEvents`.
 - **Launcher Spaces (`⌘⌥1`–`⌘⌥9` / `⌃←` `⌃→`):** Maintain independent Personal, Work, Creative, or Gaming layouts with per-display auto-switch rules.
 - **Manual, 2-Level Nested & Smart Folders:** Separate reorder zones from the `350ms` spring-loaded center folder-creation zone, nest subfolders up to 2 levels, auto-dissolve empty folders, launch all apps in a folder, or build dynamic **Smart Folders** (Running, Recently Installed, Apple Silicon, Rosetta/Intel, Category, or Custom Rules).
-- **Classic Launchpad Importer:** Read-only SQLite dry-run preview & importer for migrating legacy macOS Dock/Launchpad folders and page order into GlassPad.
+- **Quick Access Shelf & Edit-Mode Wiggle:** Toggle a Quick Access bar in Settings → Layout backed by **Smart Mix**, **Favorites Only**, **Recently Used**, **Most Used**, or **Recently Installed**; entering Edit Mode (`⌘E`) adds a lightweight Launchpad-style icon wiggle (auto-disabled under Reduce Motion).
+- **App Uninstaller & `~/Library` Cleanup:** Choose **Uninstall & Clean Up…** on any non-system app to inspect and selectively trash the `.app` bundle plus matching `~/Library` caches, preferences, containers, and saved state via `NSWorkspace.recycle`.
+- **Classic Launchpad & External Launcher Importer:** Read-only SQLite dry-run preview & importer for migrating legacy macOS Dock/Launchpad folders and page order, plus JSON import support for **Launchie**, **LaunchOS**, and **LaunchNext** backups.
 - **Drop-to-Open Files & Pinned Items:** Drag Finder files onto any app icon in GlassPad to open them directly, or pin folders, files, and Apple Shortcuts onto the grid.
 - **Full Undo / Redo (`⌘Z` / `⇧⌘Z`) & 24h Update Tombstones:** App updates via App Store, Sparkle, or Homebrew Cask preserve exact grid slots, folder memberships, custom names, aliases, and custom icon overrides across temporary removals.
 
 ### Search, Triggers & Automation
-- **Typo-Tolerant Instant Fuzzy Search:** Start typing immediately on open—supports acronyms (`am` → *Activity Monitor*), bundle IDs, aliases, and prefixes: `run:`, `cat:`, `arch:` (`arm` / `intel`), `web:`, `hidden:`, plus optional macOS System Settings panes and guarded quick commands.
-- **Global Triggers & Gestures:** Carbon `HotKeyManager` (`⌥Space`, `F4`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes (`Dock & Menu Bar`, `Menu Bar Only`, `Dock Only`, `Background Only`), opt-in multi-finger Trackpad Gesture Engine, Hot Corners, and hardware Launchpad (`F4`) key capture.
+- **Typo-Tolerant Instant Fuzzy Search:** Start typing immediately on open—supports acronyms (`am` → *Activity Monitor*), Latin/Pinyin transliteration matching (for CJK & accented titles), bundle IDs, aliases, optional hidden apps, and prefixes: `run:`, `cat:`, `arch:` (`arm` / `intel`), `web:`, `hidden:`, plus optional macOS System Settings panes and guarded quick commands.
+- **Global Triggers & Finger-Tracked Gestures:** Carbon `HotKeyManager` (`⌥Space`, `F4`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes, Hot Corners, hardware Launchpad (`F4`) key capture, and a `CGEventTap` Trackpad Gesture Engine featuring finger-tracking interactive pinch open/close progress, Accessibility override, and per-gesture macOS conflict guidance.
 - **`AppIntents` & Validated `glasspad://` URLs:** Trigger actions cleanly from Apple Shortcuts or Spotlight:
   - `glasspad://toggle`
   - `glasspad://settings`
@@ -87,7 +91,7 @@ Made by **151kmh**
 
 ## Installation
 
-1. Download **`GlassPad-1.0.0-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.0.0).
+1. Download **`GlassPad-1.1.0-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.1.0).
 2. Open the `.dmg` and drag **`GlassPad.app`** into **`Applications`**.
 3. Launch GlassPad from **`/Applications/GlassPad.app`**.
    > **First-Launch Note (Ad-Hoc Local Signature):** Release builds are signed locally with an ad-hoc identity and Hardened Runtime unless built with an Apple Developer ID (`SIGN_IDENTITY` / `NOTARY_PROFILE`). If macOS Gatekeeper warns on first launch, right-click `GlassPad.app` → **Open**, or allow it in **System Settings → Privacy & Security**.

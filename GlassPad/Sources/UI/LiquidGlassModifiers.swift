@@ -304,6 +304,8 @@ struct LiquidGlassGroup<Content: View>: View {
 final class WindowGlassContainerView: NSView {
     private var glassBackingView: NSView?
     private var secondaryBlurView: NSVisualEffectView?
+    private var backdropHostView: NSView?
+    private var backdropScrimView: NSView?
     private let hostedView: NSView
     private var dimOverlayView: NSView?
 
@@ -317,6 +319,12 @@ final class WindowGlassContainerView: NSView {
     private var currentCornerRadius: CGFloat = 24
     private var currentFullscreenBlur: Double = 0.82
     private var currentFullscreenDim: Double = 0.24
+    private var currentBackdropSource: BackdropSource = .liveWindowBlur
+    private var currentCustomBackdropPath: String?
+    private var currentBackdropImageBlur: Double = 0.55
+    private var currentScreenWallpaperURL: URL?
+    private var lastRenderedBackdropKey: String = ""
+    private var backdropRenderTask: Task<Void, Never>?
     private var isFullscreen: Bool = false
     private var cachedMaskCornerRadius: CGFloat?
     private var cachedMaskImage: NSImage?
@@ -360,7 +368,12 @@ final class WindowGlassContainerView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(appearance: AppearanceSettings, isFullscreen: Bool, deferMaskRemoval: Bool = false) {
+    func configure(
+        appearance: AppearanceSettings,
+        isFullscreen: Bool,
+        screen: NSScreen? = nil,
+        deferMaskRemoval: Bool = false
+    ) {
         let needsRebuild = currentEra != appearance.glassEra
         currentEra = appearance.glassEra
         currentStyle = appearance.glassStyle
@@ -372,6 +385,15 @@ final class WindowGlassContainerView: NSView {
         currentCornerRadius = CGFloat(appearance.windowCornerRadius)
         currentFullscreenBlur = appearance.fullscreenBlurIntensity
         currentFullscreenDim = appearance.fullscreenDimOpacity
+        currentBackdropSource = appearance.backdropSource
+        currentCustomBackdropPath = appearance.customBackdropPath
+        currentBackdropImageBlur = appearance.backdropImageBlur
+        if appearance.backdropSource == .desktopWallpaper,
+           let targetScreen = screen ?? window?.screen ?? NSScreen.main {
+            currentScreenWallpaperURL = NSWorkspace.shared.desktopImageURL(for: targetScreen)
+        } else {
+            currentScreenWallpaperURL = nil
+        }
         self.isFullscreen = isFullscreen
 
         if needsRebuild || glassBackingView == nil {
@@ -383,12 +405,17 @@ final class WindowGlassContainerView: NSView {
 
     private func rebuildBackingView() {
         hostedView.removeFromSuperview()
+        backdropScrimView?.removeFromSuperview()
+        backdropScrimView = nil
+        backdropHostView?.removeFromSuperview()
+        backdropHostView = nil
         dimOverlayView?.removeFromSuperview()
         dimOverlayView = nil
         secondaryBlurView?.removeFromSuperview()
         secondaryBlurView = nil
         glassBackingView?.removeFromSuperview()
         glassBackingView = nil
+        lastRenderedBackdropKey = ""
 
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
 
@@ -423,6 +450,7 @@ final class WindowGlassContainerView: NSView {
             addSubview(glassView)
             glassBackingView = glassView
 
+            installBackdropImageViews()
             addSubview(hostedView)
             pinContent(hostedView, inside: self)
         } else if !reduceTransparency {
@@ -442,6 +470,7 @@ final class WindowGlassContainerView: NSView {
             self.dimOverlayView = dim
 
             glassBackingView = visualEffect
+            installBackdropImageViews()
             addSubview(hostedView)
             pinContent(hostedView, inside: self)
         } else {
@@ -453,11 +482,84 @@ final class WindowGlassContainerView: NSView {
             addSubview(opaqueView)
             glassBackingView = opaqueView
 
+            installBackdropImageViews()
             addSubview(hostedView)
             pinContent(hostedView, inside: self)
         }
 
         applyVisualParameters()
+    }
+
+    private func installBackdropImageViews() {
+        let host = NSView(frame: bounds)
+        host.autoresizingMask = [.width, .height]
+        host.wantsLayer = true
+        host.layer?.contentsGravity = .resizeAspectFill
+        host.layer?.cornerCurve = .continuous
+        host.isHidden = true
+
+        let scrim = NSView(frame: bounds)
+        scrim.autoresizingMask = [.width, .height]
+        scrim.wantsLayer = true
+        host.addSubview(scrim)
+
+        addSubview(host)
+        self.backdropHostView = host
+        self.backdropScrimView = scrim
+    }
+
+    private func updateBackdropImage(corner: CGFloat, isDark: Bool) {
+        guard let backdropHostView else { return }
+
+        guard currentBackdropSource != .liveWindowBlur else {
+            backdropRenderTask?.cancel()
+            backdropRenderTask = nil
+            lastRenderedBackdropKey = ""
+            backdropHostView.isHidden = true
+            backdropHostView.layer?.contents = nil
+            return
+        }
+
+        backdropHostView.isHidden = false
+        backdropHostView.layer?.cornerRadius = corner
+        backdropHostView.layer?.cornerCurve = .continuous
+        backdropHostView.layer?.masksToBounds = corner > 0
+        backdropHostView.alphaValue = CGFloat(min(1.0, max(0.35, currentTranslucency)))
+
+        let scrimAlpha: CGFloat
+        if isFullscreen {
+            scrimAlpha = CGFloat(min(0.82, max(0.16, currentFullscreenDim + 0.14)))
+        } else {
+            scrimAlpha = isDark ? 0.36 : 0.24
+        }
+        backdropScrimView?.layer?.backgroundColor = (isDark
+            ? NSColor(white: 0.04, alpha: scrimAlpha)
+            : NSColor(white: 0.96, alpha: scrimAlpha)
+        ).cgColor
+
+        let source = currentBackdropSource
+        let customPath = currentCustomBackdropPath
+        let wallpaperURL = currentScreenWallpaperURL
+        let blur = currentBackdropImageBlur
+        let targetSize = bounds.size.width > 100 && bounds.size.height > 100
+            ? bounds.size
+            : CGSize(width: 1440, height: 900)
+        let key = "\(source.rawValue)|\(customPath ?? "")|\(wallpaperURL?.path ?? "")|\(Int((blur * 100).rounded()))"
+        guard key != lastRenderedBackdropKey else { return }
+        lastRenderedBackdropKey = key
+
+        backdropRenderTask?.cancel()
+        backdropRenderTask = Task { @MainActor [weak self] in
+            let cgImage = await BackdropImageService.shared.renderBackdrop(
+                source: source,
+                customPath: customPath,
+                screenWallpaperURL: wallpaperURL,
+                blurAmount: blur,
+                targetSize: targetSize
+            )
+            guard !Task.isCancelled, let self, self.lastRenderedBackdropKey == key else { return }
+            self.backdropHostView?.layer?.contents = cgImage
+        }
     }
 
     private func applyVisualParameters(deferMaskRemoval: Bool = false) {
@@ -566,6 +668,8 @@ final class WindowGlassContainerView: NSView {
                 glassBackingView.layer?.borderWidth = 0
             }
         }
+
+        updateBackdropImage(corner: corner, isDark: isDark)
     }
 
     private static func roundedMaskImage(cornerRadius: CGFloat) -> NSImage {

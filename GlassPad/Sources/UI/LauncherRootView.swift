@@ -362,25 +362,18 @@ struct LauncherRootView: View {
         } message: {
             Text("This folder contains more than 6 apps. Launch them all simultaneously?")
         }
-        .alert("Move \(store.pendingTrashApp.map { store.displayName(for: $0) } ?? "App") to Trash?", isPresented: Binding(
-            get: { store.pendingTrashApp != nil },
-            set: { if !$0 { store.pendingTrashApp = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { store.pendingTrashApp = nil }
-            Button("Move to Trash", role: .destructive) {
-                if let app = store.pendingTrashApp {
+        .sheet(item: $store.pendingTrashApp) { app in
+            UninstallAppSheet(
+                app: app,
+                store: store,
+                runningMonitor: runningMonitor,
+                onDismiss: {
                     store.pendingTrashApp = nil
-                    AppLauncherService.moveToTrash(app: app) { ok, err in
-                        if ok {
-                            Task { await store.refreshApps() }
-                        } else {
-                            pendingTrashError = err ?? "Could not move application to Trash."
-                        }
-                    }
+                },
+                onError: { err in
+                    pendingTrashError = err
                 }
-            }
-        } message: {
-            Text("This moves the application bundle to your Mac Trash.")
+            )
         }
         .alert("Empty Trash?", isPresented: $store.showEmptyTrashConfirm) {
             Button("Cancel", role: .cancel) {}

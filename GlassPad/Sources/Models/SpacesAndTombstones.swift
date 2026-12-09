@@ -66,10 +66,11 @@ struct AppTombstone: Identifiable, Codable, Equatable, Hashable, Sendable {
     let lastKnownApp: AppItem
 }
 
-/// Per-display floating frame and grid column count memory.
+/// Per-display floating frame, presentation mode override, and grid column count memory.
 struct DisplayLayoutProfile: Codable, Equatable, Hashable, Sendable {
     var floatingRect: CodableRect?
     var gridColumns: Int?
+    var presentationModeOverride: PresentationMode? = nil
 }
 
 /// Visual layout mode for the launcher items (`⌘L` toggles between Icon Grid and Compact List).

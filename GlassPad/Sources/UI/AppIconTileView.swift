@@ -275,6 +275,7 @@ struct AppIconTileView: View, Equatable {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
+    @State private var editWigglePhase = false
 
     nonisolated static func == (lhs: AppIconTileView, rhs: AppIconTileView) -> Bool {
         lhs.app == rhs.app
@@ -333,6 +334,7 @@ struct AppIconTileView: View, Equatable {
                 )
                 .equatable()
                 .scaleEffect(tileScale)
+                .rotationEffect(.degrees(editWiggleDegrees))
                 .opacity((isHidden || app.isUnmountedVolume) ? 0.48 : 1.0)
                 .overlay(alignment: .topTrailing) {
                     topRightBadge
@@ -448,6 +450,31 @@ struct AppIconTileView: View, Equatable {
         .modifier(ConditionalContextMenuModifier(enabled: useInternalContextMenu) {
             appContextMenu
         })
+        .onAppear {
+            syncEditWiggleAnimation(active: isEditMode)
+        }
+        .onChange(of: isEditMode) { _, active in
+            syncEditWiggleAnimation(active: active)
+        }
+    }
+
+    private var editWiggleDegrees: Double {
+        guard isEditMode && !style.reduceMotion else { return 0 }
+        let sign: Double = (abs(app.id.hashValue) % 2 == 0) ? 1.0 : -1.0
+        return editWigglePhase ? (1.1 * sign) : (-1.1 * sign)
+    }
+
+    private func syncEditWiggleAnimation(active: Bool) {
+        guard active && !style.reduceMotion else {
+            withAnimation(.linear(duration: 0.08)) {
+                editWigglePhase = false
+            }
+            return
+        }
+        let duration = 0.135 + Double(abs(app.id.hashValue) % 5) * 0.008
+        withAnimation(.easeInOut(duration: duration).repeatForever(autoreverses: true)) {
+            editWigglePhase = true
+        }
     }
 
     private var accessibilityValueText: String {
@@ -592,11 +619,11 @@ struct AppIconTileView: View, Equatable {
             Label("Show Info (⌘I)", systemImage: "info.circle")
         }
 
-        if !app.isSystemApp {
+        if AppUninstallerService.canUninstall(app: app) {
             Button(role: .destructive) {
                 onMoveToTrash(app)
             } label: {
-                Label("Move to Trash…", systemImage: "trash")
+                Label("Uninstall & Clean Up…", systemImage: "trash")
             }
         }
 

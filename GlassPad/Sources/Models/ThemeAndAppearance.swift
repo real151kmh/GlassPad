@@ -323,6 +323,54 @@ enum AccentColorMode: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// Source selection for the optional Quick Access bar.
+enum QuickAccessMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case smartMix
+    case favorites
+    case recentlyUsed
+    case mostUsed
+    case recentlyInstalled
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .smartMix: return "Smart Mix"
+        case .favorites: return "Favorites Only"
+        case .recentlyUsed: return "Recently Used"
+        case .mostUsed: return "Most Used"
+        case .recentlyInstalled: return "Recently Installed"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .smartMix: return "sparkles"
+        case .favorites: return "star.fill"
+        case .recentlyUsed: return "clock.arrow.circlepath"
+        case .mostUsed: return "flame.fill"
+        case .recentlyInstalled: return "sparkle.magnifyingglass"
+        }
+    }
+}
+
+/// Backdrop surface source rendered behind the launcher grid.
+enum BackdropSource: String, Codable, CaseIterable, Identifiable, Sendable {
+    case liveWindowBlur
+    case desktopWallpaper
+    case customImage
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .liveWindowBlur: return "Live Window Blur"
+        case .desktopWallpaper: return "Desktop Wallpaper"
+        case .customImage: return "Custom Image"
+        }
+    }
+}
+
 /// Position of the optional pinned Favorites mini-dock shelf.
 enum FavoritesShelfPosition: String, Codable, CaseIterable, Identifiable, Sendable {
     case top
@@ -375,6 +423,10 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
     var showBottomStatusBar: Bool = false
     var showFavoritesShelf: Bool = false
     var favoritesShelfPosition: FavoritesShelfPosition = .top
+    var quickAccessMode: QuickAccessMode = .smartMix
+    var backdropSource: BackdropSource = .liveWindowBlur
+    var customBackdropPath: String? = nil
+    var backdropImageBlur: Double = 0.55
     var hapticFeedbackEnabled: Bool = true
 
     init() {
@@ -389,7 +441,9 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
         case gridColumns, gridRows, gridSpacing, iconSize
         case showLabels, labelLineLimit, labelFontSize, labelWeight, fontChoice, accentMode
         case showRunningIndicators, showCategoryBar, showNewAppBadges
-        case showBottomStatusBar, showFavoritesShelf, favoritesShelfPosition, hapticFeedbackEnabled
+        case showBottomStatusBar, showFavoritesShelf, favoritesShelfPosition
+        case quickAccessMode, backdropSource, customBackdropPath, backdropImageBlur
+        case hapticFeedbackEnabled
     }
 
     init(from decoder: Decoder) throws {
@@ -423,6 +477,10 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
         showBottomStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showBottomStatusBar) ?? d.showBottomStatusBar
         showFavoritesShelf = try c.decodeIfPresent(Bool.self, forKey: .showFavoritesShelf) ?? d.showFavoritesShelf
         favoritesShelfPosition = try c.decodeIfPresent(FavoritesShelfPosition.self, forKey: .favoritesShelfPosition) ?? d.favoritesShelfPosition
+        quickAccessMode = try c.decodeIfPresent(QuickAccessMode.self, forKey: .quickAccessMode) ?? d.quickAccessMode
+        backdropSource = try c.decodeIfPresent(BackdropSource.self, forKey: .backdropSource) ?? d.backdropSource
+        customBackdropPath = try c.decodeIfPresent(String.self, forKey: .customBackdropPath)
+        backdropImageBlur = try c.decodeIfPresent(Double.self, forKey: .backdropImageBlur) ?? d.backdropImageBlur
         hapticFeedbackEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedbackEnabled) ?? d.hapticFeedbackEnabled
     }
 

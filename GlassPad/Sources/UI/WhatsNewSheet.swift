@@ -28,12 +28,28 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.0.0 Highlights"
-        case fullHistory = "Full History (0.1 → 1.0)"
+        case highlights = "1.1.0 Highlights"
+        case fullHistory = "Full History (0.1 → 1.1)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.1.0",
+            build: 12,
+            title: "Uninstaller, Wallpaper Backdrops, Dock Menu & Gesture Overhaul",
+            channel: .stable,
+            summary: "Major 1.1.0 release adding clean `~/Library` app uninstallation, blurred desktop/custom backdrops, Dock right-click quick launch, Quick Access shelf modes, third-party JSON layout import, Latin/Pinyin search transliteration, per-display presentation modes, and an overhauled trackpad gesture engine.",
+            changes: [
+                "Added Uninstall & Clean Up sheet (`AppUninstallerService`) scanning `~/Library` leftovers with canonical path safety and moving selected items cleanly to Trash.",
+                "Added Desktop Wallpaper and Custom Image backdrop options with `CoreImage` Gaussian blur (`BackdropImageService`) in Appearance settings.",
+                "Added native `applicationDockMenu` with Recently Used, Favorites, Spaces, presentation toggle, and Settings shortcuts.",
+                "Added Quick Access bar sources (`Smart Mix`, `Favorites`, `Recently Used`, `Most Used`, `Recently Installed`) and subtle Edit Mode icon wiggle.",
+                "Added JSON layout import support for Launchie, LaunchOS, and LaunchNext backups alongside Classic Launchpad `.db` import.",
+                "Added non-ASCII Latin/Pinyin transliteration matching and optional hidden-app inclusion in search, plus Per-Display Presentation Mode overrides.",
+                "Fixed Permission `Allow…` prompts, upgraded global `.defaultTap` override & per-gesture macOS conflict instructions, added finger-tracking interactive pinch open/close progress, raised launcher Z-order (`statusWindow + 1`), excluded launcher from Mission Control/Exposé, and synchronized single-clock 120Hz close fades."
+            ]
+        ),
         ChangelogRelease(
             version: "1.0.0",
             build: 11,
@@ -177,17 +193,17 @@ struct WhatsNewSheet: View {
     ]
 
     private let highlights: [(symbol: String, title: String, detail: String)] = [
-        ("sparkles.rectangle.stack", "Native Liquid Glass Eras", "Crafted for macOS 27, macOS 26 (Tahoe), and Classic Frosted styles with true behind-window blur and Dark/Light adaptation."),
-        ("dock.rectangle", "Dot-Less Dock Shortcut & Separate Settings", "Embedded LSUIElement Dock shortcut works like Apple's Apps icon while Settings opens as its own Dock app."),
-        ("bolt.horizontal", "Sustained 120Hz ProMotion Engine", "ProMotionRefreshBooster, decoupled glass backdrop, bounded Retina icon cache, and pure Equatable grid tiles."),
-        ("macwindow.on.rectangle", "Windows-Style Center Snap & Drag Chrome", "Wide 68pt top drag chrome with 24pt side gutters plus frosted behind-window Snap to Center preview cards."),
-        ("square.stack.3d.forward.dottedline", "Spaces, Smart Folders & Importer", "Independent workspaces (⌘⌥1–9), 2-level nested & Smart folders, and read-only Classic Launchpad SQLite import."),
-        ("lock.shield", "100% Local & Private", "Zero network entitlements, zero telemetry, safe NSWorkspace launching, Undo/Redo (⌘Z), and 24-hour update tombstones."),
+        ("sparkles.rectangle.stack", "Liquid Glass Eras & Custom Backdrops", "Switch between macOS 27, macOS 26, Classic Frosted, blurred Desktop Wallpaper, or custom backdrop images."),
+        ("trash", "App Uninstaller & Leftover Cleanup", "Safely inspect and recycle `.app` bundles along with matching `~/Library` caches, preferences, and containers."),
+        ("dock.rectangle", "Dock Quick-Launch Menu & Dot-Less Shortcut", "Right-click GlassPad in the Dock for Recent & Favorite apps, Spaces, and mode toggles—or pin the dot-less shortcut."),
+        ("hand.draw", "Finger-Tracking Gestures & Conflict Guide", "Pinch gestures smoothly track your fingers open & closed, with `.defaultTap` override and exact macOS conflict guidance."),
+        ("square.grid.3x3.topleft.filled", "Quick Access Modes & External Importer", "Configure Smart Mix/Recent/Most Used bars, edit-mode wiggle, Pinyin search transliteration, and Launchie/LaunchOS/LaunchNext import."),
+        ("lock.shield", "100% Local & Private", "Zero network entitlements, zero telemetry, safe `NSWorkspace` launching, Undo/Redo (⌘Z), and per-display overrides."),
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "11"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

@@ -72,6 +72,7 @@ enum HotCornerPosition: String, Codable, CaseIterable, Identifiable, Sendable, H
 /// Persisted configuration for global trackpad gestures, sensitivity, physical F4 key, and hot corners.
 struct GestureConfiguration: Codable, Equatable, Sendable {
     var globalTrackpadGesturesEnabled: Bool = false
+    var overrideSystemGestures: Bool = true
     var useHardwareLaunchpadKey: Bool = false
     var enabledGestures: Set<TrackpadGestureType> = [.pinchIn4, .pinchIn5, .pinchOutDismiss]
     var sensitivity: Double = 0.55
@@ -81,7 +82,7 @@ struct GestureConfiguration: Codable, Equatable, Sendable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case globalTrackpadGesturesEnabled, useHardwareLaunchpadKey, enabledGestures
+        case globalTrackpadGesturesEnabled, overrideSystemGestures, useHardwareLaunchpadKey, enabledGestures
         case sensitivity, enabledHotCorners, hotCornerDwellSeconds
     }
 
@@ -89,6 +90,7 @@ struct GestureConfiguration: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = GestureConfiguration()
         globalTrackpadGesturesEnabled = try c.decodeIfPresent(Bool.self, forKey: .globalTrackpadGesturesEnabled) ?? d.globalTrackpadGesturesEnabled
+        overrideSystemGestures = try c.decodeIfPresent(Bool.self, forKey: .overrideSystemGestures) ?? d.overrideSystemGestures
         useHardwareLaunchpadKey = try c.decodeIfPresent(Bool.self, forKey: .useHardwareLaunchpadKey) ?? d.useHardwareLaunchpadKey
         enabledGestures = try c.decodeIfPresent(Set<TrackpadGestureType>.self, forKey: .enabledGestures) ?? d.enabledGestures
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? d.sensitivity

@@ -126,7 +126,7 @@ struct LayoutSettingsTab: View {
                 )
 
                 Toggle(
-                    "Show Pinned Favorites bar",
+                    "Show Quick Access bar",
                     isOn: Binding(
                         get: { appearance.showFavoritesShelf },
                         set: { v in store.updatePreferences { $0.appearance.showFavoritesShelf = v } }
@@ -135,7 +135,19 @@ struct LayoutSettingsTab: View {
 
                 if appearance.showFavoritesShelf {
                     Picker(
-                        "Favorites Shelf Position",
+                        "Quick Access Source",
+                        selection: Binding(
+                            get: { appearance.quickAccessMode },
+                            set: { mode in store.updatePreferences { $0.appearance.quickAccessMode = mode } }
+                        )
+                    ) {
+                        ForEach(QuickAccessMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    }
+
+                    Picker(
+                        "Bar Position",
                         selection: Binding(
                             get: { appearance.favoritesShelfPosition },
                             set: { v in store.updatePreferences { $0.appearance.favoritesShelfPosition = v } }

@@ -229,4 +229,219 @@ enum LaunchpadImporterService {
         }
         return result
     }
+
+    // MARK: - Third-Party Launcher JSON Import (Launchie, LaunchOS, LaunchNext)
+
+    private static let maxJSONBytes = 10 * 1024 * 1024
+
+    static func previewThirdPartyJSONImport(
+        from jsonURL: URL,
+        installedAppsByID: [String: AppItem]
+    ) throws -> LaunchpadImportPreview {
+        let canonical = jsonURL.resolvingSymlinksInPath().standardizedFileURL
+        let fm = FileManager.default
+        guard canonical.isFileURL, fm.fileExists(atPath: canonical.path) else {
+            throw LaunchpadImporterError.fileNotFound(canonical.path)
+        }
+
+        let attrs = try fm.attributesOfItem(atPath: canonical.path)
+        let size = (attrs[.size] as? NSNumber)?.intValue ?? 0
+        guard size <= maxJSONBytes else {
+            throw LaunchpadImporterError.unreadableSchema("JSON file exceeds 10 MB safety limit.")
+        }
+        guard size >= 2 else {
+            throw LaunchpadImporterError.unreadableSchema("JSON file is empty.")
+        }
+
+        let data = try Data(contentsOf: canonical)
+        let rootObject: Any
+        do {
+            rootObject = try JSONSerialization.jsonObject(with: data, options: [])
+        } catch {
+            throw LaunchpadImporterError.unreadableSchema("Invalid JSON syntax: \(error.localizedDescription)")
+        }
+
+        var byLowerID: [String: String] = [:]
+        var byPath: [String: String] = [:]
+        var byLowerName: [String: String] = [:]
+        for app in installedAppsByID.values {
+            byLowerID[app.id.lowercased()] = app.id
+            byLowerID[app.bundleIdentifier.lowercased()] = app.id
+            byPath[app.bundleURL.standardizedFileURL.path.lowercased()] = app.id
+            let n1 = app.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let n2 = app.localizedName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !n1.isEmpty { byLowerName[n1] = app.id }
+            if !n2.isEmpty { byLowerName[n2] = app.id }
+        }
+
+        var folders: [AppFolder] = []
+        var rootAppIDs: [String] = []
+        var seenApps: Set<String> = []
+        var unmatchedCount = 0
+
+        func resolveAppID(from value: Any) -> String? {
+            if let str = value as? String {
+                let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return nil }
+                if let exact = installedAppsByID[trimmed]?.id { return exact }
+                let lower = trimmed.lowercased()
+                if let byID = byLowerID[lower] { return byID }
+                let normalizedPath = URL(fileURLWithPath: trimmed).standardizedFileURL.path.lowercased()
+                if let byP = byPath[normalizedPath] { return byP }
+                if let byN = byLowerName[lower] { return byN }
+                return nil
+            }
+            if let dict = value as? [String: Any] {
+                for key in ["bundleIdentifier", "bundleId", "bundle_id", "appID", "appId", "identifier", "id"] {
+                    if let s = dict[key] as? String {
+                        let lower = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        if let matched = installedAppsByID[s]?.id ?? byLowerID[lower] {
+                            return matched
+                        }
+                    }
+                }
+                for key in ["path", "bundlePath", "appPath", "url", "bundleURL"] {
+                    if let p = dict[key] as? String {
+                        let cleaned = p.replacingOccurrences(of: "file://", with: "")
+                        let normalizedPath = URL(fileURLWithPath: cleaned).standardizedFileURL.path.lowercased()
+                        if let matched = byPath[normalizedPath] {
+                            return matched
+                        }
+                    }
+                }
+                for key in ["name", "title", "displayName", "appName"] {
+                    if let n = dict[key] as? String {
+                        let lower = n.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        if let matched = byLowerName[lower] {
+                            return matched
+                        }
+                    }
+                }
+            }
+            return nil
+        }
+
+        func isFolderDictionary(_ dict: [String: Any]) -> (name: String, children: [Any])? {
+            let childKeys = ["apps", "appIDs", "appIds", "items", "children"]
+            guard let childrenKey = childKeys.first(where: { dict[$0] is [Any] }),
+                  let children = dict[childrenKey] as? [Any] else {
+                return nil
+            }
+            let typeString = (dict["type"] as? String ?? dict["kind"] as? String ?? "").lowercased()
+            let hasTitle = (dict["name"] as? String)?.isEmpty == false || (dict["title"] as? String)?.isEmpty == false
+            if typeString == "folder" || typeString == "group" || hasTitle {
+                let rawTitle = (dict["name"] as? String)
+                    ?? (dict["title"] as? String)
+                    ?? "Imported Folder"
+                let cleanTitle = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                return (cleanTitle.isEmpty ? "Imported Folder" : cleanTitle, children)
+            }
+            return nil
+        }
+
+        func looksLikeAppReference(_ dict: [String: Any]) -> Bool {
+            let keys = ["bundleIdentifier", "bundleId", "bundle_id", "appID", "appId", "path", "bundlePath", "url", "name", "title"]
+            return keys.contains { dict[$0] is String }
+        }
+
+        func collectFolderMembers(_ items: [Any], depth: Int) -> [String] {
+            guard depth < 8 else { return [] }
+            var memberIDs: [String] = []
+            for item in items {
+                if let str = item as? String {
+                    if let resolved = resolveAppID(from: str) {
+                        if seenApps.insert(resolved).inserted {
+                            memberIDs.append(resolved)
+                        }
+                    } else if !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        unmatchedCount += 1
+                    }
+                } else if let dict = item as? [String: Any] {
+                    if let nested = isFolderDictionary(dict) {
+                        memberIDs.append(contentsOf: collectFolderMembers(nested.children, depth: depth + 1))
+                    } else if let resolved = resolveAppID(from: dict) {
+                        if seenApps.insert(resolved).inserted {
+                            memberIDs.append(resolved)
+                        }
+                    } else if looksLikeAppReference(dict) {
+                        unmatchedCount += 1
+                    }
+                }
+            }
+            return memberIDs
+        }
+
+        func walk(_ node: Any, depth: Int) {
+            guard depth < 12 else { return }
+            if let array = node as? [Any] {
+                for element in array {
+                    if let str = element as? String {
+                        if let resolved = resolveAppID(from: str) {
+                            if seenApps.insert(resolved).inserted {
+                                rootAppIDs.append(resolved)
+                            }
+                        } else if !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            unmatchedCount += 1
+                        }
+                    } else {
+                        walk(element, depth: depth + 1)
+                    }
+                }
+                return
+            }
+
+            guard let dict = node as? [String: Any] else { return }
+
+            // Unwrap wrapper objects that carry `folder` / `app` enum dictionaries
+            if let wrappedFolder = dict["folder"] as? [String: Any] {
+                walk(wrappedFolder, depth: depth + 1)
+                return
+            }
+
+            if let folderSpec = isFolderDictionary(dict) {
+                let members = collectFolderMembers(folderSpec.children, depth: depth + 1)
+                if !members.isEmpty {
+                    folders.append(
+                        AppFolder(
+                            name: String(folderSpec.name.prefix(StateValidator.maxTitleLength)),
+                            appIDs: members
+                        )
+                    )
+                }
+                return
+            }
+
+            let containerKeys = ["entries", "items", "apps", "folders", "pages", "groups", "spaces", "layout", "dock", "grid"]
+            var traversedContainer = false
+            for key in containerKeys {
+                if let child = dict[key] {
+                    traversedContainer = true
+                    walk(child, depth: depth + 1)
+                }
+            }
+
+            if !traversedContainer && looksLikeAppReference(dict) {
+                if let resolved = resolveAppID(from: dict) {
+                    if seenApps.insert(resolved).inserted {
+                        rootAppIDs.append(resolved)
+                    }
+                } else {
+                    unmatchedCount += 1
+                }
+            }
+        }
+
+        walk(rootObject, depth: 0)
+
+        guard !folders.isEmpty || !rootAppIDs.isEmpty || unmatchedCount > 0 else {
+            throw LaunchpadImporterError.unreadableSchema("No launcher entries or folders found in JSON file.")
+        }
+
+        return LaunchpadImportPreview(
+            sourcePath: canonical.path,
+            folders: folders,
+            rootAppIDs: rootAppIDs,
+            unmatchedCount: unmatchedCount
+        )
+    }
 }
