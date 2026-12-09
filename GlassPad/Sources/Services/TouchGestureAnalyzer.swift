@@ -45,12 +45,24 @@ struct TouchGestureAnalyzer: Sendable {
             lastPinchProgress: Double,
             lastPinchVelocity: Double
         )
+        case awaitingRelease(
+            lastTimestamp: TimeInterval,
+            direction: InteractivePinchDirection
+        )
     }
 
     private var state: ActiveState = .idle
     private var lastTriggerTime: TimeInterval = -10
+    private var lastTriggerDirection: InteractivePinchDirection? = nil
     private var lastThreeFingerTapEndTime: TimeInterval = -10
     private var threeFingerTapCount: Int = 0
+
+    var hasActiveInteractivePinch: Bool {
+        if case .tracking(_, _, _, _, _, _, _, _, .some, _, _, _) = state {
+            return true
+        }
+        return false
+    }
 
     mutating func reset() {
         state = .idle
@@ -63,6 +75,40 @@ struct TouchGestureAnalyzer: Sendable {
         isLauncherOpen: Bool
     ) -> GestureAnalysisOutput {
         let count = frame.points.count
+
+        // Guard against stale states when macOS drops the finger-lift frame.
+        switch state {
+        case .awaitingRelease(let lastTimestamp, _):
+            if count < 3 || frame.timestamp - lastTimestamp > 0.18 {
+                if count < 3 {
+                    lastTriggerTime = frame.timestamp
+                }
+                state = .idle
+                if count < 3 {
+                    return GestureAnalysisOutput()
+                }
+            } else {
+                state = .awaitingRelease(lastTimestamp: frame.timestamp, direction: lastTriggerDirection ?? .opening)
+                return GestureAnalysisOutput(shouldSuppressSystemEvent: true)
+            }
+        case .tracking(_, _, let prevLastTimestamp, _, _, _, _, _, let prevDir, let prevCandidate, let prevProgress, let prevVelocity):
+            let staleTimeout: TimeInterval = prevDir != nil ? 0.65 : 0.85
+            if frame.timestamp - prevLastTimestamp > staleTimeout {
+                state = .idle
+                if let dir = prevDir {
+                    return finalizeEarlyInteractiveRelease(
+                        direction: dir,
+                        candidate: prevCandidate,
+                        progress: prevProgress,
+                        velocity: prevVelocity,
+                        timestamp: prevLastTimestamp
+                    )
+                }
+            }
+        case .idle:
+            break
+        }
+
         guard count >= 3 else {
             if case .tracking(
                 let fingerCount,
@@ -124,6 +170,9 @@ struct TouchGestureAnalyzer: Sendable {
         let spread = Self.averageRadius(of: frame.points, centroid: centroid)
 
         switch state {
+        case .awaitingRelease:
+            return GestureAnalysisOutput(shouldSuppressSystemEvent: true)
+
         case .idle:
             state = .tracking(
                 fingerCount: count,
@@ -181,25 +230,29 @@ struct TouchGestureAnalyzer: Sendable {
                 }
             }
 
-            let pinchDeltaThreshold = CGFloat(0.32 - config.sensitivity * 0.22)
+            let pinchDeltaThreshold = CGFloat(0.35 - config.sensitivity * 0.22)
             let swipeDeltaThreshold = CGFloat(0.24 - config.sensitivity * 0.14)
+            let baseSpread = max(effectiveInitialSpread, 0.08)
+            let curSpread = max(spread, 0.02)
             let spreadDelta = spread - effectiveInitialSpread
-            let spreadRatio = spreadDelta / max(effectiveInitialSpread, 0.08)
+            let logRatio = log(curSpread / baseSpread)
             let dx = centroid.x - effectiveInitialCentroid.x
             let dy = centroid.y - effectiveInitialCentroid.y
-            let isPinchDominant = abs(spreadDelta) >= hypot(dx, dy) * 0.45
+            let isPinchDominant = abs(spreadDelta) >= hypot(dx, dy) * 0.32
 
             let suppressFrame = Self.shouldSuppress(
                 count: effectiveMaxFingers,
                 isLauncherOpen: isLauncherOpen,
-                spreadRatio: spreadRatio,
+                spreadRatio: logRatio,
                 spreadDelta: spreadDelta,
                 dx: dx,
                 dy: dy,
                 config: config
             )
 
-            guard frame.timestamp - lastTriggerTime > 0.45 else {
+            // Short debounce prevents same-gesture jitter while letting open -> close -> open run immediately.
+            let minCooldown: TimeInterval = (lastTriggerDirection == (isLauncherOpen ? .opening : .closing)) ? 0.0 : 0.08
+            guard frame.timestamp - lastTriggerTime > minCooldown else {
                 state = .tracking(
                     fingerCount: effectiveFingerCount,
                     startTime: startTime,
@@ -221,7 +274,7 @@ struct TouchGestureAnalyzer: Sendable {
             var activeCandidate = prevCandidate
 
             if activeDirection == nil, count >= 4 {
-                if !isLauncherOpen, spreadRatio <= -0.025, isPinchDominant {
+                if !isLauncherOpen, logRatio <= -0.018, isPinchDominant {
                     let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchIn5 : .pinchIn4
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .opening
@@ -234,12 +287,18 @@ struct TouchGestureAnalyzer: Sendable {
                         effectiveMinFingers = 4
                     }
                 } else if isLauncherOpen,
-                          spreadRatio >= 0.025,
-                          isPinchDominant,
-                          config.enabledGestures.contains(.pinchOutDismiss) {
-                    activeDirection = .closing
-                    activeCandidate = .pinchOutDismiss
-                    effectiveMinFingers = 4
+                          logRatio >= 0.018,
+                          isPinchDominant {
+                    let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchOut5Dismiss : .pinchOutDismiss
+                    if config.enabledGestures.contains(candidate) {
+                        activeDirection = .closing
+                        activeCandidate = candidate
+                        effectiveMinFingers = 4
+                    } else if config.enabledGestures.contains(.pinchOut3Dismiss), count == 4 {
+                        activeDirection = .closing
+                        activeCandidate = .pinchOut3Dismiss
+                        effectiveMinFingers = 4
+                    }
                 }
 
                 if activeDirection == nil && effectiveMaxFingers >= 4 {
@@ -247,7 +306,7 @@ struct TouchGestureAnalyzer: Sendable {
                         let gesture: TrackpadGestureType = dy < 0 ? .swipeDown4 : .swipeUp4
                         if config.enabledGestures.contains(gesture) {
                             lastTriggerTime = frame.timestamp
-                            state = .idle
+                            state = .awaitingRelease(lastTimestamp: frame.timestamp, direction: dy < 0 ? .opening : .closing)
                             return GestureAnalysisOutput(
                                 pinchProgress: nil,
                                 interactivePinch: nil,
@@ -260,10 +319,10 @@ struct TouchGestureAnalyzer: Sendable {
             } else if activeDirection == nil, count == 3, effectiveMaxFingers == 3 {
                 let elapsed = frame.timestamp - startTime
                 let has4Or5Open = config.enabledGestures.contains(.pinchIn4) || config.enabledGestures.contains(.pinchIn5)
-                let has4Or5Close = config.enabledGestures.contains(.pinchOutDismiss)
+                let has4Or5Close = config.enabledGestures.contains(.pinchOutDismiss) || config.enabledGestures.contains(.pinchOut5Dismiss)
                 if !isLauncherOpen,
                    config.enabledGestures.contains(.pinchIn3),
-                   spreadRatio <= -0.025,
+                   logRatio <= -0.018,
                    isPinchDominant,
                    (!has4Or5Open || elapsed >= 0.06) {
                     activeDirection = .opening
@@ -271,7 +330,7 @@ struct TouchGestureAnalyzer: Sendable {
                     effectiveMinFingers = 3
                 } else if isLauncherOpen,
                           config.enabledGestures.contains(.pinchOut3Dismiss),
-                          spreadRatio >= 0.025,
+                          logRatio >= 0.018,
                           isPinchDominant,
                           (!has4Or5Close || elapsed >= 0.06) {
                     activeDirection = .closing
@@ -282,30 +341,35 @@ struct TouchGestureAnalyzer: Sendable {
 
             if let dir = activeDirection {
                 var candidate = activeCandidate
-                if dir == .opening && effectiveMaxFingers >= 5 && config.enabledGestures.contains(.pinchIn5) {
-                    candidate = .pinchIn5
-                } else if dir == .opening && effectiveMaxFingers >= 4 && config.enabledGestures.contains(.pinchIn4) {
-                    candidate = .pinchIn4
-                    effectiveMinFingers = 4
+                if dir == .opening {
+                    if effectiveMaxFingers >= 5 && config.enabledGestures.contains(.pinchIn5) {
+                        candidate = .pinchIn5
+                    } else if effectiveMaxFingers >= 4 && config.enabledGestures.contains(.pinchIn4) {
+                        candidate = .pinchIn4
+                        effectiveMinFingers = 4
+                    }
+                } else {
+                    if effectiveMaxFingers >= 5 && config.enabledGestures.contains(.pinchOut5Dismiss) {
+                        candidate = .pinchOut5Dismiss
+                    } else if effectiveMaxFingers >= 4 && config.enabledGestures.contains(.pinchOutDismiss) {
+                        candidate = .pinchOutDismiss
+                        effectiveMinFingers = 4
+                    }
                 }
 
                 let rawProgress = dir == .opening
-                    ? Double(-spreadRatio / pinchDeltaThreshold)
-                    : Double(spreadRatio / pinchDeltaThreshold)
+                    ? Double(-logRatio / pinchDeltaThreshold)
+                    : Double(logRatio / pinchDeltaThreshold)
                 let progress = min(1.0, max(0.0, rawProgress))
+                if rawProgress > 1.0 {
+                    effectiveInitialSpread = dir == .opening
+                        ? curSpread * exp(pinchDeltaThreshold)
+                        : curSpread * exp(-pinchDeltaThreshold)
+                } else if rawProgress < 0.0 {
+                    effectiveInitialSpread = curSpread
+                }
                 let dt = max(frame.timestamp - prevLastTimestamp, 0.004)
                 let velocity = (progress - prevProgress) / dt
-
-                if rawProgress >= 1.0 {
-                    lastTriggerTime = frame.timestamp
-                    state = .idle
-                    return GestureAnalysisOutput(
-                        pinchProgress: 1.0,
-                        interactivePinch: .ended(direction: dir, completed: true, progress: 1.0),
-                        triggered: candidate,
-                        shouldSuppressSystemEvent: true
-                    )
-                }
 
                 state = .tracking(
                     fingerCount: effectiveFingerCount,
@@ -354,9 +418,10 @@ struct TouchGestureAnalyzer: Sendable {
         velocity: Double,
         timestamp: TimeInterval
     ) -> GestureAnalysisOutput {
-        let shouldCommit = progress >= 0.42 || (progress >= 0.18 && velocity >= 1.6)
+        let shouldCommit = progress >= 0.65 || (progress >= 0.40 && velocity >= -1.2) || (progress >= 0.16 && velocity >= 1.2)
         if shouldCommit {
             lastTriggerTime = timestamp
+            lastTriggerDirection = direction
             return GestureAnalysisOutput(
                 pinchProgress: 1.0,
                 interactivePinch: .ended(direction: direction, completed: true, progress: progress),
@@ -438,20 +503,21 @@ struct TouchGestureAnalyzer: Sendable {
         guard count >= 4 else { return false }
 
         // Never block 4-finger horizontal Space switching when horizontal translation dominates.
-        if abs(dx) > abs(dy) * 1.35 && abs(dx) > 0.015 && abs(spreadDelta) < abs(dx) * 0.5 {
+        if abs(dx) > abs(dy) * 1.6 && abs(dx) > 0.015 && abs(spreadDelta) < abs(dx) * 0.30 {
             return false
         }
 
         if spreadRatio < -0.01 {
             guard !isLauncherOpen else { return false }
             let candidate: TrackpadGestureType = count >= 5 ? .pinchIn5 : .pinchIn4
-            if config.enabledGestures.contains(candidate) || (count >= 5 && config.enabledGestures.contains(.pinchIn4)) {
+            if config.enabledGestures.contains(candidate) {
                 return true
             }
         }
 
         if spreadRatio > 0.01 {
-            return isLauncherOpen && config.enabledGestures.contains(.pinchOutDismiss)
+            let candidate: TrackpadGestureType = count >= 5 ? .pinchOut5Dismiss : .pinchOutDismiss
+            return isLauncherOpen && config.enabledGestures.contains(candidate)
         }
 
         if dy < -0.01 && abs(dy) > abs(dx) && config.enabledGestures.contains(.swipeDown4) {
@@ -471,7 +537,7 @@ struct TouchGestureAnalyzer: Sendable {
             if !isLauncherOpen && (config.enabledGestures.contains(.pinchIn4) || config.enabledGestures.contains(.pinchIn5)) {
                 return true
             }
-            if isLauncherOpen && config.enabledGestures.contains(.pinchOutDismiss) {
+            if isLauncherOpen && (config.enabledGestures.contains(.pinchOutDismiss) || config.enabledGestures.contains(.pinchOut5Dismiss)) {
                 return true
             }
         }

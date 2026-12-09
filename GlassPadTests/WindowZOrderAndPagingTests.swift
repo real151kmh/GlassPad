@@ -53,9 +53,18 @@ final class WindowZOrderAndPagingTests: XCTestCase {
         XCTAssertEqual(fullscreenSettingsLevel.rawValue, NSWindow.Level.floating.rawValue + 1)
         XCTAssertGreaterThan(fullscreenSettingsLevel.rawValue, fullscreenPreviewLauncher.rawValue)
 
-        // Normal fullscreen launcher (Settings closed) -> statusWindow + 2
+        // Normal fullscreen launcher (Settings closed OR Settings open outside live preview) -> launcher stays statusWindow + 2 and Settings drops to .normal
         let fullscreenLauncherLevel = WindowLevelPolicy.resolvedLauncherLevel(mode: .fullscreen, settingsOpen: false)
         XCTAssertEqual(fullscreenLauncherLevel.rawValue, Int(CGWindowLevelForKey(.statusWindow)) + 2)
+        XCTAssertEqual(
+            SettingsWindowController.resolvedWindowLevel(
+                launcherLevel: fullscreenLauncherLevel,
+                launcherVisible: true,
+                launcherIsFullscreen: true,
+                isSettingsPreview: false
+            ),
+            .normal
+        )
         XCTAssertEqual(
             WindowLevelPolicy.resolvedAuxiliaryPanelLevel(baseLevel: .floating, highestAppWindowLevel: fullscreenSettingsLevel).rawValue,
             fullscreenSettingsLevel.rawValue + 2
@@ -343,40 +352,44 @@ final class WindowZOrderAndPagingTests: XCTestCase {
     @MainActor
     func testChangelogCoversFullZeroBetaToOneZeroTimeline() {
         let log = WhatsNewSheet.fullChangelog
-        XCTAssertEqual(log.count, 14)
-        XCTAssertEqual(log.first?.version, "1.2.1")
-        XCTAssertEqual(log.first?.build, 14)
+        XCTAssertEqual(log.count, 15)
+        XCTAssertEqual(log.first?.version, "1.2.2")
+        XCTAssertEqual(log.first?.build, 16)
         XCTAssertEqual(log.first?.channel, .stable)
         XCTAssertEqual(log.first?.isBeta, false)
         XCTAssertEqual(log.first?.isPrerelease, false)
 
-        XCTAssertEqual(log[1].version, "1.2.0")
-        XCTAssertEqual(log[1].build, 13)
+        XCTAssertEqual(log[1].version, "1.2.1")
+        XCTAssertEqual(log[1].build, 14)
         XCTAssertEqual(log[1].channel, .stable)
 
-        XCTAssertEqual(log[2].version, "1.1.0")
-        XCTAssertEqual(log[2].build, 12)
+        XCTAssertEqual(log[2].version, "1.2.0")
+        XCTAssertEqual(log[2].build, 13)
         XCTAssertEqual(log[2].channel, .stable)
 
-        XCTAssertEqual(log[3].version, "1.0.0")
-        XCTAssertEqual(log[3].build, 11)
+        XCTAssertEqual(log[3].version, "1.1.0")
+        XCTAssertEqual(log[3].build, 12)
         XCTAssertEqual(log[3].channel, .stable)
-        XCTAssertFalse(log[3].isPrerelease)
 
-        XCTAssertEqual(log[4].version, "0.9.1-rc.2")
-        XCTAssertEqual(log[4].build, 10)
-        XCTAssertEqual(log[4].channel, .releaseCandidate)
-        XCTAssertTrue(log[4].isPrerelease)
+        XCTAssertEqual(log[4].version, "1.0.0")
+        XCTAssertEqual(log[4].build, 11)
+        XCTAssertEqual(log[4].channel, .stable)
+        XCTAssertFalse(log[4].isPrerelease)
 
-        XCTAssertEqual(log[5].version, "0.9.0-rc.1")
-        XCTAssertEqual(log[5].build, 9)
+        XCTAssertEqual(log[5].version, "0.9.1-rc.2")
+        XCTAssertEqual(log[5].build, 10)
         XCTAssertEqual(log[5].channel, .releaseCandidate)
         XCTAssertTrue(log[5].isPrerelease)
 
+        XCTAssertEqual(log[6].version, "0.9.0-rc.1")
+        XCTAssertEqual(log[6].build, 9)
+        XCTAssertEqual(log[6].channel, .releaseCandidate)
+        XCTAssertTrue(log[6].isPrerelease)
+
         XCTAssertEqual(log.last?.version, "0.1.0-beta.1")
         XCTAssertEqual(log.last?.build, 1)
-        XCTAssertEqual(log.map(\.build), Array((1...14).reversed()))
-        XCTAssertTrue(log.dropFirst(6).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
+        XCTAssertEqual(log.map(\.build), [16] + Array((1...14).reversed()))
+        XCTAssertTrue(log.dropFirst(7).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
         XCTAssertTrue(log.allSatisfy { !$0.summary.isEmpty && !$0.changes.isEmpty })
     }
 
@@ -609,5 +622,49 @@ final class WindowZOrderAndPagingTests: XCTestCase {
         let decoded = try JSONDecoder().decode(GlassPadPreferences.self, from: legacyJSON)
         XCTAssertEqual(decoded.batterySaver, BatterySaverSettings())
         XCTAssertFalse(decoded.enableNestedControlGlass)
+    }
+
+    @MainActor
+    func testSettingsModeMappingPreservesCounterpart() {
+        XCTAssertEqual(SettingsView.mappedDestination(from: .simpleBasics, to: .advanced), .advGeneral)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .simpleLook, to: .advanced), .advAppearance)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .simpleControls, to: .advanced), .advGestures)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .simpleBattery, to: .advanced), .advBattery)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .about, to: .advanced), .about)
+
+        XCTAssertEqual(SettingsView.mappedDestination(from: .advGeneral, to: .simple), .simpleBasics)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .advAppearance, to: .simple), .simpleLook)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .advLayout, to: .simple), .simpleLook)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .advGestures, to: .simple), .simpleControls)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .advBattery, to: .simple), .simpleBattery)
+        XCTAssertEqual(SettingsView.mappedDestination(from: .about, to: .simple), .about)
+    }
+
+    @MainActor
+    func testMainAppBundleRenameSkipsOutsideApplications() throws {
+        let nonAppURL = URL(fileURLWithPath: "/tmp/GlassPad.app", isDirectory: true)
+        let result = try DockShortcutManager.syncMainAppBundleName(asSettingsApp: true, currentBundleURL: nonAppURL)
+        XCTAssertEqual(result, .skippedNotInApplications)
+    }
+
+    func testScroll60HzAccumulatorPreservesTotalDistanceAndCapsCadence() {
+        var accumulator = Scroll60HzAccumulator()
+
+        // First 120Hz frame emits immediately
+        accumulator.enqueue(deltaY: -12.0)
+        let first = accumulator.consumeIfDue(timestamp: 1.000)
+        XCTAssertNotNil(first)
+        XCTAssertEqual(first ?? 0, -12.0, accuracy: 0.001)
+
+        // Second frame 8ms later (120Hz interval) is held and coalesced instead of emitted
+        accumulator.enqueue(deltaY: -10.0)
+        XCTAssertNil(accumulator.consumeIfDue(timestamp: 1.008))
+
+        // Third frame at +17ms emits the full coalesced sum with zero lost pixels
+        accumulator.enqueue(deltaY: -8.0)
+        let second = accumulator.consumeIfDue(timestamp: 1.017)
+        XCTAssertNotNil(second)
+        XCTAssertEqual(second ?? 0, -18.0, accuracy: 0.001)
+        XCTAssertEqual(accumulator.pendingDeltaY, 0, accuracy: 0.001)
     }
 }

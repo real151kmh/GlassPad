@@ -28,12 +28,26 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.2.1 Highlights"
+        case highlights = "1.2.2 Highlights"
         case fullHistory = "Full History (0.1 → 1.2)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.2.2",
+            build: 16,
+            title: "Low-GPU Rendering, True 60 fps Battery Saver, Dynamic Pinch & Controls Polish",
+            channel: .stable,
+            summary: "Performance, gesture physics, and ergonomics update cutting active GPU draw in both normal and Battery Saver modes, eliminating Battery Saver fade flicker, enforcing true 60 fps scroll/animation/pinch pacing, enabling seamless open-and-close dynamic pinching in one motion, fixing Classic Launchpad z-ordering, splitting 3/4/5-finger close toggles, separating Simple/Advanced Settings, and adding post-install GlassPad Settings renaming.",
+            changes: [
+                "Cut active Metal/WindowServer GPU load: removed full-window root `cornerRadius`/`masksToBounds` stencil compositing, scaled only `hostingLayer` during zooms, always virtualized grid tiles with `LazyVGrid`, dropped per-tile label Gaussian shadows, used `.scrollEdgeEffectStyle(.soft)` on the category bar, and isolated `store.isVisible` observation from the root grid.",
+                "Eliminated Battery Saver fade flicker and enabled true 60 fps scrolling (`Scroll60HzAccumulator` + 60Hz `CABasicAnimation` layer fades, opaque WindowServer backing, and disabled window shadows).",
+                "Made pinch-in and pinch-out fully dynamic and reversible within a single finger-down touch gesture using a clamped sliding spread anchor until fingers lift.",
+                "Fixed Classic Launchpad fullscreen gesture launches pulling Settings above the launcher (`WindowLevelPolicy`), separated 3/4/5-finger pinch-out close toggles with backward-compatible migration, and removed redundant F4 hardware key capture.",
+                "Added global click-outside dismissal, App Nap opt-out for persistent `CGEventTap` gesture overrides, mutually exclusive Simple/Advanced Settings modes, removed hardware marketing terms from era cards, and added post-install `GlassPad Settings.app` bundle renaming (while shipping DMG as `GlassPad.app`)."
+            ]
+        ),
         ChangelogRelease(
             version: "1.2.1",
             build: 14,

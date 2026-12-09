@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.2.2`** | **16** | **Release** | Low-GPU Rendering, True 60fps Battery Saver, Dynamic Bidirectional Pinch, Classic Z-Order Fix, Separate 3/4/5 Close Toggles & Post-Install App Rename |
 | **`1.2.1`** | **14** | **Release** | macOS 26/27 Apps Gesture Conflict Sync, Tahoe Blur Legibility, Battery Saver Scrim, Setup Height & Settings Titlebar Width Fix |
 | **`1.2.0`** | **13** | **Release** | GPU & Battery Saver Overhaul, Live Gesture Sync, Action-Grouped Gestures, Era Preset MacBook Cards, Simple/Advanced Settings & Setup Wizard |
 | **`1.1.0`** | **12** | **Release** | Uninstaller, Blurred Backdrops, Dock Quick-Launch Menu, Third-Party Importer & Gesture Engine Overhaul |
@@ -24,6 +25,19 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.2.2] — Build 16
+
+Focused GPU optimization, Battery Saver 60 fps scheduling, dynamic gesture physics, and Settings polish from live macOS 27.2.1 testing.
+
+### Fixed & Improved
+- **Major GPU Reduction (`LiquidGlassModifiers`, `AppGridView`, `LauncherWindowController`, `LauncherRootView`):** Removed root-window `cornerRadius`/`masksToBounds` clipping that forced full-window Retina stencil passes on every redraw, always virtualized continuous grids with `LazyVGrid`, removed per-tile text Gaussian shadows, used `.scrollEdgeEffectStyle(.soft)` on the category bar, scaled only `hostingLayer` during zooms, and moved `store.isVisible` observation into a lightweight bridge.
+- **Flicker-Free Battery Saver & True 60 fps Scrolling (`LauncherPanel`, `LauncherWindowController`, `WindowLevelCoordinator`):** Fixed frame-0 alpha jump, animated solid Battery Saver fades via GPU `CABasicAnimation(keyPath: "opacity")` at 60 fps (`panel.isOpaque = true` in fullscreen, `hasShadow = false`), and added `Scroll60HzAccumulator` + `CADisplayLink` throttling so vertical scrolling in Battery Saver caps cleanly at `<= 60 fps`.
+- **Dynamic Bidirectional Pinch (`TouchGestureAnalyzer`, `GestureEngine`):** Pinch gestures stay live while fingers remain on the trackpad—pinch in to zoom GlassPad open and immediately spread back out in the same gesture (or vice versa) without lifting, with zero reversal dead zone.
+- **Classic Launchpad Z-Order & Separate 3/4/5 Close Toggles (`WindowLevelCoordinator`, `GestureConfiguration`):** Kept Settings at `.normal` level when launching fullscreen Classic Launchpad via gesture/hotkey/Dock; added distinct **Pinch 3 Fingers Out**, **Pinch 4 Fingers Out**, and **Pinch 5 Fingers Out** toggles; and removed redundant F4 hardware Launchpad key capture.
+- **Settings Mode Switcher, Clean Labels & Post-Install Bundle Rename:** Separated Simple and Advanced Settings behind a sidebar segmented switcher, kept `CGEventTap` active across App Nap and Battery Saver switches, added global click-outside dismissal, removed hardware marketing terms from era cards, and kept `GlassPad.app` intact in the DMG while renaming `/Applications/GlassPad.app` → `GlassPad Settings.app` post-install when Separate Mode is enabled.
 
 ---
 

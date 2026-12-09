@@ -8,13 +8,13 @@
 
 Made by **151kmh**
 
-![Version](https://img.shields.io/badge/Version-1.2.1%20(Build%2014)-0A84FF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.2.2%20(Build%2016)-0A84FF?style=flat-square)
 ![Platform](https://img.shields.io/badge/macOS-14.0%2B-1C1C1E?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Universal-arm64%20%2B%20x86__64-30D158?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-FA7343?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Network-Zero%20Entitlements%20%E2%80%A2%20Offline-5E5CE6?style=flat-square)
 
-[Download v1.2.1 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.2.1) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
+[Download v1.2.2 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.2.2) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
 
 </div>
 
@@ -59,11 +59,12 @@ Made by **151kmh**
 ### Dot-Less Dock Shortcut, Dock Quick Menu & Separate Settings Mode
 - **Behaves Like Apple's Built-In Apps Shortcut:** GlassPad embeds a native `LSUIElement = true` helper bundle ([`GlassPad Launcher.app`](GlassPadShortcut/main.swift), `com.151kmh.GlassPad.Launcher`) inside `Contents/Library/`. Pinning it to the Dock gives you a one-click launcher icon with **no running dot** and **no Quit/Close Dock menu**.
 - **Native Dock Quick-Launch Menu:** Right-clicking GlassPad in the Dock reveals **Open/Hide GlassPad**, **Recently Used**, **Favorites**, **Spaces**, presentation mode toggle, and **Settings…**.
-- **Separate Settings App on the Dock:** Enable **Show Settings as a separate app in Dock** and **Open Settings when launching GlassPad.app directly** (or click **Use Separate Mode** in Settings → General) so clicking `/Applications/GlassPad.app` opens GlassPad Settings as its own regular Dock app (`⌘Tab` + Dock dot) while your dot-less `GlassPad Launcher` shortcut controls the app grid.
+- **Separate Settings App on the Dock, Simple/Advanced Modes & First-Time Setup:** Enable **Show Settings as a separate app in Dock** and **Open Settings when launching main app directly** (or click **Use Separate Mode** in Settings → General) so `/Applications/GlassPad.app` renames post-install to `/Applications/GlassPad Settings.app` (while the `.dmg` keeps `GlassPad.app`) and opens Settings as its own regular Dock app (`⌘Tab` + Dock dot) while your dot-less `GlassPad Launcher` shortcut controls the app grid. Settings includes a **Simple | Advanced** sidebar switcher alongside a 5-step **First-Time Setup** wizard.
 
-### Sustained 120Hz ProMotion Performance
-- **`ProMotionRefreshBooster`:** Locks a `120Hz` `CADisplayLink` window during active scrolling and window drags without idle CPU usage.
-- **Zero Main-Thread Scroll Stutter:** Decouples SwiftUI `hostedView` above `NSGlassEffectView`, isolates `DragCursorState`, suppresses tile hover-enter animations while scrolling (`LiveScrollGate`), uses grid-level Finder `GridFileDropDelegate` hit-testing, and renders pure `Equatable` tiles with exact-pixel Retina bitmaps.
+### Low-GPU 120Hz ProMotion & Battery Saver
+- **Low-GPU Single-Pass Composition:** Uses an unmasked root `WindowGlassContainerView` above single-pass `NSGlassEffectView` / `NSVisualEffectView`, `hostingLayer`-only zoom transforms, `LazyVGrid` viewport virtualization, and isolated `store.isVisible` observation so idle and animated GPU overhead stay minimal.
+- **Zero Main-Thread Scroll Stutter:** Decouples SwiftUI `hostedView` above the glass backdrop, isolates `DragCursorState`, suppresses tile hover-enter animations while scrolling (`LiveScrollGate`), uses grid-level Finder `GridFileDropDelegate` hit-testing, and renders pure `Equatable` tiles with exact-pixel Retina bitmaps.
+- **Event-Driven Battery Saver (`PowerStateMonitor`):** Automatically follows macOS Low Power Mode (or battery power) with zero polling—switching to an opaque flat surface with disabled window shadows, `60 fps` `CABasicAnimation` fades, `Scroll60HzAccumulator` `<= 60 fps` vertical scrolling, `60 fps` pinch tracking, disabled haptics, and accelerated idle icon memory trimming.
 - **Lock-Free Self-Healing Icon Cache:** `IconCacheService` uses an `OSAllocatedUnfairLock`-bounded memory cache + disk PNG tier keyed with zero-crypto main-thread lookup keys and self-healing `AsyncAppIconView` state so icons never flash monochrome placeholders on hover.
 
 ### Organization, Workspaces & Discovery
@@ -78,7 +79,7 @@ Made by **151kmh**
 
 ### Search, Triggers & Automation
 - **Typo-Tolerant Instant Fuzzy Search:** Start typing immediately on open—supports acronyms (`am` → *Activity Monitor*), Latin/Pinyin transliteration matching (for CJK & accented titles), bundle IDs, aliases, optional hidden apps, and prefixes: `run:`, `cat:`, `arch:` (`arm` / `intel`), `web:`, `hidden:`, plus optional macOS System Settings panes and guarded quick commands.
-- **Global Triggers & Finger-Tracked Gestures:** Carbon `HotKeyManager` (`⌥Space`, `F4`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes, Hot Corners, hardware Launchpad (`F4`) key capture, and a `CGEventTap` Trackpad Gesture Engine featuring finger-tracking interactive pinch open/close progress, Accessibility override, and per-gesture macOS conflict guidance.
+- **Global Triggers & Dynamic Finger-Tracked Gestures:** Carbon `HotKeyManager` (`⌥Space`, `⇧⌘Space`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes, Hot Corners, and a `CGEventTap` Trackpad Gesture Engine featuring continuous reversible pinch open/close tracking in one motion, separate 3/4/5-finger open and close toggles, Accessibility override, and per-gesture macOS conflict guidance.
 - **`AppIntents` & Validated `glasspad://` URLs:** Trigger actions cleanly from Apple Shortcuts or Spotlight:
   - `glasspad://toggle`
   - `glasspad://settings`
@@ -91,7 +92,7 @@ Made by **151kmh**
 
 ## Installation
 
-1. Download **`GlassPad-1.2.1-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.2.1).
+1. Download **`GlassPad-1.2.2-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.2.2).
 2. Open the `.dmg` and drag **`GlassPad.app`** into **`Applications`**.
 3. Launch GlassPad from **`/Applications/GlassPad.app`**.
    > **First-Launch Note (Ad-Hoc Local Signature):** Release builds are signed locally with an ad-hoc identity and Hardened Runtime unless built with an Apple Developer ID (`SIGN_IDENTITY` / `NOTARY_PROFILE`). If macOS Gatekeeper warns on first launch, right-click `GlassPad.app` → **Open**, or allow it in **System Settings → Privacy & Security**.
@@ -152,7 +153,7 @@ GlassPad/
 │       ├── UI/                  # LauncherRootView, AppGridView, Tiles, Overlays, Settings Tabs, WhatsNewSheet
 │       └── Windowing/           # LauncherPanel, LauncherWindowController, WindowLevelCoordinator, Snap Preview
 ├── GlassPadShortcut/            # Native LSUIElement Dock Launcher helper target & Info.plist
-├── GlassPadTests/               # 38 XCTest unit tests across 11 suites
+├── GlassPadTests/               # 59 XCTest unit tests across 12 suites
 ├── docs/images/                 # README screenshots & exported app icon
 ├── scripts/
 │   ├── generate_assets.swift    # Procedural Liquid Glass AppIcon, VolumeIcon, and DMG backdrop
@@ -178,7 +179,7 @@ python3 scripts/generate_xcodeproj.py
 # 3. Build & run unit tests (Swift 6 strict concurrency)
 xcodebuild -project GlassPad.xcodeproj -scheme GlassPad -configuration Debug -destination 'platform=macOS' test CODE_SIGN_IDENTITY="-"
 
-# 4. Package Universal Binary (arm64 + x86_64) Release .app and GlassPad-1.2.1-by-151kmh.dmg
+# 4. Package Universal Binary (arm64 + x86_64) Release .app and GlassPad-1.2.2-by-151kmh.dmg
 chmod +x scripts/build_dmg.sh
 ./scripts/build_dmg.sh
 ```

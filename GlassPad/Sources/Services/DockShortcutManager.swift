@@ -18,11 +18,20 @@ enum DockShortcutError: LocalizedError, Sendable {
     }
 }
 
+enum MainAppRenameResult: Equatable, Sendable {
+    case renamed(URL)
+    case alreadyNamed(URL)
+    case skippedNotInApplications
+    case skippedDestinationExists(URL)
+}
+
 /// Installs, validates, reveals, and removes the dot-less (`LSUIElement = true`) GlassPad Dock Launcher shortcut bundle.
 @MainActor
 enum DockShortcutManager {
     static let shortcutBundleID = "com.151kmh.GlassPad.Launcher"
     static let defaultShortcutFilename = "GlassPad Launcher.app"
+    static let standardAppFilename = "GlassPad.app"
+    static let settingsAppFilename = "GlassPad Settings.app"
 
     static var defaultInstallURL: URL {
         let userApps = FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask).first
@@ -76,9 +85,10 @@ enum DockShortcutManager {
             throw DockShortcutError.invalidDestinationExtension
         }
 
-        let mainAppPath = URL(fileURLWithPath: "/Applications/GlassPad.app").standardizedFileURL.path
+        let mainStandardPath = URL(fileURLWithPath: "/Applications/\(standardAppFilename)").standardizedFileURL.path
+        let mainSettingsPath = URL(fileURLWithPath: "/Applications/\(settingsAppFilename)").standardizedFileURL.path
         let currentAppPath = Bundle.main.bundleURL.standardizedFileURL.path
-        if targetURL.path == mainAppPath || targetURL.path == currentAppPath {
+        if targetURL.path == mainStandardPath || targetURL.path == mainSettingsPath || targetURL.path == currentAppPath {
             throw DockShortcutError.protectedBundleDestination
         }
 
@@ -102,5 +112,39 @@ enum DockShortcutManager {
 
     static func revealInFinder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    static func syncMainAppBundleName(
+        asSettingsApp: Bool,
+        currentBundleURL: URL = Bundle.main.bundleURL
+    ) throws -> MainAppRenameResult {
+        let resolvedURL = currentBundleURL.resolvingSymlinksInPath().standardizedFileURL
+        let parentURL = resolvedURL.deletingLastPathComponent().standardizedFileURL
+        let systemApps = URL(fileURLWithPath: "/Applications", isDirectory: true).standardizedFileURL.path
+        let userApps = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications", isDirectory: true)
+            .standardizedFileURL.path
+        guard parentURL.path == systemApps || parentURL.path == userApps else {
+            return .skippedNotInApplications
+        }
+
+        let currentName = resolvedURL.lastPathComponent
+        guard currentName == standardAppFilename || currentName == settingsAppFilename else {
+            return .skippedNotInApplications
+        }
+
+        let desiredName = asSettingsApp ? settingsAppFilename : standardAppFilename
+        if currentName == desiredName {
+            return .alreadyNamed(resolvedURL)
+        }
+
+        let targetURL = parentURL.appendingPathComponent(desiredName, isDirectory: true)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: targetURL.path) {
+            return .skippedDestinationExists(targetURL)
+        }
+
+        try fm.moveItem(at: resolvedURL, to: targetURL)
+        return .renamed(targetURL)
     }
 }

@@ -15,10 +15,10 @@ struct SimpleBasicsSettingsTab: View {
             if !loginItemManager.isInstalledInApplications {
                 Section("Move to Applications") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Install GlassPad.app in /Applications", systemImage: "exclamationmark.triangle.fill")
+                        Label("Move GlassPad into /Applications", systemImage: "exclamationmark.triangle.fill")
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(.orange)
-                        Text("Start at Login and system gesture permissions work reliably only when GlassPad is inside /Applications.")
+                        Text("Start at Login and trackpad gesture permissions work reliably only once the app lives inside /Applications.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         HStack(spacing: 10) {
@@ -76,6 +76,9 @@ struct SimpleBasicsSettingsTab: View {
                             do {
                                 let installed = try DockShortcutManager.installShortcut()
                                 store.updatePreferences { $0.dockShortcutPath = installed.path }
+                                if store.preferences.directLaunchOpensSettings {
+                                    _ = try? DockShortcutManager.syncMainAppBundleName(asSettingsApp: true)
+                                }
                                 installedShortcutURL = installed
                                 DockShortcutManager.revealInFinder(installed)
                                 showBanner("Created Dock Launcher shortcut. Drag it onto your Dock.", false)
@@ -275,12 +278,12 @@ struct SimpleControlsSettingsTab: View {
 
     private var gestures: GestureConfiguration { store.preferences.gestures }
     private var monitoringEnabled: Bool {
-        gestures.globalTrackpadGesturesEnabled || gestures.useHardwareLaunchpadKey
+        gestures.globalTrackpadGesturesEnabled
     }
 
     var body: some View {
         Form {
-            Section("Keyboard & F4 Key") {
+            Section("Keyboard Shortcut") {
                 Toggle(
                     "Use keyboard shortcut to open GlassPad",
                     isOn: Binding(
@@ -300,14 +303,6 @@ struct SimpleControlsSettingsTab: View {
                     )
                 }
                 .disabled(!store.preferences.hotKeyEnabled)
-
-                Toggle(
-                    "Open GlassPad with hardware Launchpad (F4) key",
-                    isOn: Binding(
-                        get: { gestures.useHardwareLaunchpadKey },
-                        set: { v in store.updatePreferences { $0.gestures.useHardwareLaunchpadKey = v } }
-                    )
-                )
             }
 
             Section("Trackpad Gestures") {
@@ -405,7 +400,7 @@ struct SimpleBatterySettingsTab: View {
                     )
                 }
 
-                Text("When active, GlassPad swaps heavy blur and zoom animations for lightweight surfaces, caps frame rate to 60Hz, and trims idle icon memory sooner.")
+                Text("When active, GlassPad swaps live blur and zoom motion for a solid surface, caps scrolling, animations, and pinch tracking to 60 fps, disables haptics, and trims idle icon memory sooner. System-wide ProMotion is managed by macOS Low Power Mode.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

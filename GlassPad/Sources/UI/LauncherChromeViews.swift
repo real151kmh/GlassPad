@@ -231,6 +231,7 @@ struct LauncherCategoryBarView: View {
 
     @State private var draggingCategoryKey: String?
     @State private var accessibility = AccessibilityDisplayObserver.shared
+    @State private var powerState = PowerStateMonitor.shared
 
     private var isSystemAccent: Bool {
         if case .system = store.preferences.appearance.accentMode { return true }
@@ -254,7 +255,7 @@ struct LauncherCategoryBarView: View {
                         isSystemAccent: isSystemAccent,
                         accentColor: accentColor
                     ) {
-                        if accessibility.reduceMotion {
+                        if accessibility.reduceMotion || powerState.effectiveProfile.reduceAnimations {
                             store.selectedFilter = filter
                         } else {
                             withAnimation(.easeOut(duration: 0.16)) {

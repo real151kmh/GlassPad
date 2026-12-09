@@ -48,8 +48,8 @@ private struct MacOSEraPresetCard: View {
     private var captionText: String {
         switch era {
         case .classicFrosted: return "Classic Launchpad"
-        case .tahoe26: return "Tahoe · Clear Glass"
-        case .refined27: return "ProLED · Dark Glass"
+        case .tahoe26: return "Clear Glass"
+        case .refined27: return "Dark Glass"
         }
     }
 
@@ -132,7 +132,7 @@ private struct MacOSEraPresetCard: View {
     }
 }
 
-/// Handcrafted MacBook hardware + desktop UI silhouette differentiating Pre-26 thick bezels, 26 notched Pro, and 27 ProLED.
+/// Handcrafted MacBook hardware + desktop UI silhouette differentiating Pre-26 thick bezels, 26 notched display, and 27 edge-to-edge display.
 struct MacBookEraIllustration: View {
     let era: GlassEra
 
@@ -221,7 +221,7 @@ struct MacBookEraIllustration: View {
         switch era {
         case .classicFrosted: return 8.2 // classic wider chin bezel
         case .tahoe26: return 3.8
-        case .refined27: return 2.2 // true edge-to-edge ProLED bottom
+        case .refined27: return 2.2 // true edge-to-edge thin bottom bezel
         }
     }
 
@@ -323,7 +323,7 @@ struct MacBookEraIllustration: View {
             .padding(.top, 2.2)
 
         case .refined27:
-            // Ultra-minimal ProLED edge-to-edge display with pinhole camera (no notch)
+            // Minimal edge-to-edge display with pinhole camera (no notch)
             Circle()
                 .fill(Color(white: 0.14))
                 .frame(width: 2.2, height: 2.2)
@@ -428,7 +428,7 @@ struct MacBookEraIllustration: View {
 
         case .refined27:
             ZStack {
-                // Deep ProLED pure-black OLED backdrop with crisp graphite aurora
+                // Deep dark backdrop with subtle graphite aurora
                 LinearGradient(
                     colors: [
                         Color(red: 0.02, green: 0.03, blue: 0.04),

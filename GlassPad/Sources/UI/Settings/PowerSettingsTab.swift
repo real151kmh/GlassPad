@@ -62,7 +62,7 @@ struct PowerSettingsTab: View {
                     )
                 }
 
-                Text("Automatic follows macOS Low Power Mode with zero background polling.")
+                Text("Automatic follows macOS Low Power Mode with zero background polling. macOS itself lowers system-wide ProMotion in Low Power Mode.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -85,7 +85,7 @@ struct PowerSettingsTab: View {
                 )
 
                 Toggle(
-                    "Cap DisplayLink animations to 60Hz",
+                    "Cap scrolling, animations & pinch tracking to 60 fps",
                     isOn: Binding(
                         get: { battery.capFrameRateTo60Hz },
                         set: { v in store.updatePreferences { $0.batterySaver.capFrameRateTo60Hz = v } }

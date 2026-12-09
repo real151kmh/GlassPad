@@ -112,12 +112,10 @@ struct HotKeyDescriptor: Codable, Equatable, Hashable, Sendable {
 
     static let optionSpace = HotKeyDescriptor(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey), keyLabel: "Space")
     static let cmdShiftSpace = HotKeyDescriptor(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey), keyLabel: "Space")
-    static let f4Key = HotKeyDescriptor(keyCode: UInt32(kVK_F4), modifiers: 0, keyLabel: "F4")
 
     static let presets: [(label: String, descriptor: HotKeyDescriptor)] = [
         ("Option + Space (Default)", .optionSpace),
         ("Command + Shift + Space", .cmdShiftSpace),
-        ("F4", .f4Key),
     ]
 
     init(keyCode: UInt32, modifiers: UInt32, keyLabel: String? = nil) {

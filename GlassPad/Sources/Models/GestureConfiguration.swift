@@ -19,7 +19,7 @@ enum GestureActionGroup: String, CaseIterable, Identifiable, Sendable {
     var gestures: [TrackpadGestureType] {
         switch self {
         case .open: return [.pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4]
-        case .close: return [.pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4]
+        case .close: return [.pinchOut3Dismiss, .pinchOutDismiss, .pinchOut5Dismiss, .swipeUp4]
         case .toggle: return [.tap4, .doubleTap3]
         }
     }
@@ -32,6 +32,7 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
     case pinchIn5
     case pinchOut3Dismiss
     case pinchOutDismiss
+    case pinchOut5Dismiss
     case tap4
     case doubleTap3
     case swipeDown4
@@ -45,7 +46,8 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
         case .pinchIn4: return "4-Finger Pinch In (Open)"
         case .pinchIn5: return "5-Finger Pinch In (Open)"
         case .pinchOut3Dismiss: return "3-Finger Pinch Out (Dismiss)"
-        case .pinchOutDismiss: return "Pinch Out (Dismiss)"
+        case .pinchOutDismiss: return "4-Finger Pinch Out (Dismiss)"
+        case .pinchOut5Dismiss: return "5-Finger Pinch Out (Dismiss)"
         case .tap4: return "4-Finger Tap (Toggle)"
         case .doubleTap3: return "3-Finger Double Tap (Toggle)"
         case .swipeDown4: return "4-Finger Swipe Down (Open)"
@@ -59,7 +61,8 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
         case .pinchIn4: return "Pinch 4 Fingers In"
         case .pinchIn5: return "Pinch 5 Fingers In"
         case .pinchOut3Dismiss: return "Pinch 3 Fingers Out"
-        case .pinchOutDismiss: return "Pinch 4/5 Fingers Out"
+        case .pinchOutDismiss: return "Pinch 4 Fingers Out"
+        case .pinchOut5Dismiss: return "Pinch 5 Fingers Out"
         case .tap4: return "4-Finger Tap"
         case .doubleTap3: return "3-Finger Double Tap"
         case .swipeDown4: return "4-Finger Swipe Down"
@@ -71,7 +74,7 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
         switch self {
         case .pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4:
             return .open
-        case .pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4:
+        case .pinchOut3Dismiss, .pinchOutDismiss, .pinchOut5Dismiss, .swipeUp4:
             return .close
         case .tap4, .doubleTap3:
             return .toggle
@@ -80,7 +83,7 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
 
     var isSimplePreset: Bool {
         switch self {
-        case .pinchIn3, .pinchIn4, .pinchIn5, .pinchOut3Dismiss, .pinchOutDismiss, .tap4:
+        case .pinchIn3, .pinchIn4, .pinchIn5, .pinchOut3Dismiss, .pinchOutDismiss, .pinchOut5Dismiss, .tap4:
             return true
         case .doubleTap3, .swipeDown4, .swipeUp4:
             return false
@@ -90,7 +93,7 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
     var symbolName: String {
         switch self {
         case .pinchIn3, .pinchIn4, .pinchIn5: return "arrow.down.right.and.arrow.up.left"
-        case .pinchOut3Dismiss, .pinchOutDismiss: return "arrow.up.left.and.arrow.down.right"
+        case .pinchOut3Dismiss, .pinchOutDismiss, .pinchOut5Dismiss: return "arrow.up.left.and.arrow.down.right"
         case .tap4, .doubleTap3: return "hand.tap"
         case .swipeDown4: return "arrow.down.circle"
         case .swipeUp4: return "arrow.up.circle"
@@ -101,7 +104,7 @@ enum TrackpadGestureType: String, Codable, CaseIterable, Identifiable, Sendable,
         switch self {
         case .pinchIn3, .pinchIn4, .pinchIn5, .swipeDown4:
             return true
-        case .pinchOut3Dismiss, .pinchOutDismiss, .swipeUp4:
+        case .pinchOut3Dismiss, .pinchOutDismiss, .pinchOut5Dismiss, .swipeUp4:
             return false
         case .tap4, .doubleTap3:
             return true
@@ -132,21 +135,21 @@ enum HotCornerPosition: String, Codable, CaseIterable, Identifiable, Sendable, H
     }
 }
 
-/// Persisted configuration for global trackpad gestures, sensitivity, physical F4 key, and hot corners.
+/// Persisted configuration for global trackpad gestures, sensitivity, and hot corners.
 struct GestureConfiguration: Codable, Equatable, Sendable {
     var globalTrackpadGesturesEnabled: Bool = false
     var overrideSystemGestures: Bool = true
-    var useHardwareLaunchpadKey: Bool = false
-    var enabledGestures: Set<TrackpadGestureType> = [.pinchIn4, .pinchIn5, .pinchOutDismiss]
+    var enabledGestures: Set<TrackpadGestureType> = [.pinchIn4, .pinchIn5, .pinchOutDismiss, .pinchOut5Dismiss]
     var sensitivity: Double = 0.55
     var enabledHotCorners: Set<HotCornerPosition> = []
     var hotCornerDwellSeconds: Double = 0.28
+    var pinchOutSplitMigrated: Bool = true
 
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case globalTrackpadGesturesEnabled, overrideSystemGestures, useHardwareLaunchpadKey, enabledGestures
-        case sensitivity, enabledHotCorners, hotCornerDwellSeconds
+        case globalTrackpadGesturesEnabled, overrideSystemGestures, enabledGestures
+        case sensitivity, enabledHotCorners, hotCornerDwellSeconds, pinchOutSplitMigrated
     }
 
     init(from decoder: Decoder) throws {
@@ -154,8 +157,13 @@ struct GestureConfiguration: Codable, Equatable, Sendable {
         let d = GestureConfiguration()
         globalTrackpadGesturesEnabled = try c.decodeIfPresent(Bool.self, forKey: .globalTrackpadGesturesEnabled) ?? d.globalTrackpadGesturesEnabled
         overrideSystemGestures = try c.decodeIfPresent(Bool.self, forKey: .overrideSystemGestures) ?? d.overrideSystemGestures
-        useHardwareLaunchpadKey = try c.decodeIfPresent(Bool.self, forKey: .useHardwareLaunchpadKey) ?? d.useHardwareLaunchpadKey
-        enabledGestures = try c.decodeIfPresent(Set<TrackpadGestureType>.self, forKey: .enabledGestures) ?? d.enabledGestures
+        var decodedGestures = try c.decodeIfPresent(Set<TrackpadGestureType>.self, forKey: .enabledGestures) ?? d.enabledGestures
+        let migrated = try c.decodeIfPresent(Bool.self, forKey: .pinchOutSplitMigrated) ?? false
+        if !migrated && decodedGestures.contains(.pinchOutDismiss) {
+            decodedGestures.insert(.pinchOut5Dismiss)
+        }
+        enabledGestures = decodedGestures
+        pinchOutSplitMigrated = true
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? d.sensitivity
         enabledHotCorners = try c.decodeIfPresent(Set<HotCornerPosition>.self, forKey: .enabledHotCorners) ?? d.enabledHotCorners
         hotCornerDwellSeconds = try c.decodeIfPresent(Double.self, forKey: .hotCornerDwellSeconds) ?? d.hotCornerDwellSeconds

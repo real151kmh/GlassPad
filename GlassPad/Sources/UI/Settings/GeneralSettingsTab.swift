@@ -114,15 +114,31 @@ struct GeneralSettingsTab: View {
                 )
 
                 Toggle(
-                    "Open Settings when launching GlassPad.app directly",
+                    "Open Settings when launching main app directly",
                     isOn: Binding(
                         get: { store.preferences.directLaunchOpensSettings },
                         set: { val in store.updatePreferences { $0.directLaunchOpensSettings = val } }
                     )
                 )
 
+                if Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL.path == "/Applications"
+                    || Bundle.main.bundleURL.deletingLastPathComponent().standardizedFileURL.path == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true).standardizedFileURL.path {
+                    let isCurrentlySettingsName = Bundle.main.bundleURL.lastPathComponent == DockShortcutManager.settingsAppFilename
+                    HStack {
+                        LabeledContent("Installed App Name") {
+                            Text(Bundle.main.bundleURL.lastPathComponent)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button(isCurrentlySettingsName ? "Rename to GlassPad.app" : "Rename to GlassPad Settings.app") {
+                            toggleMainAppBundleName(asSettingsApp: !isCurrentlySettingsName)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
                 HStack {
-                    Text("Hides GlassPad's permanent Dock dot and treats /Applications/GlassPad.app as the Settings app.")
+                    Text("Hides GlassPad's permanent Dock dot and renames the installed app to GlassPad Settings.app.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -292,11 +308,29 @@ struct GeneralSettingsTab: View {
     private func removeInstalledShortcut(at url: URL) {
         do {
             try DockShortcutManager.removeShortcut(at: url)
+            _ = try? DockShortcutManager.syncMainAppBundleName(asSettingsApp: false)
             store.updatePreferences { $0.dockShortcutPath = nil }
             installedShortcutURL = DockShortcutManager.resolvedInstalledURL(customPath: nil)
             showBanner("Removed GlassPad Launcher shortcut.", false)
         } catch {
             showBanner(error.localizedDescription, true)
+        }
+    }
+
+    private func toggleMainAppBundleName(asSettingsApp: Bool) {
+        do {
+            switch try DockShortcutManager.syncMainAppBundleName(asSettingsApp: asSettingsApp) {
+            case .renamed(let url):
+                showBanner("Renamed installed app to \(url.lastPathComponent).", false)
+            case .alreadyNamed(let url):
+                showBanner("Already named \(url.lastPathComponent).", false)
+            case .skippedNotInApplications:
+                showBanner("Move the app to /Applications to rename it.", true)
+            case .skippedDestinationExists(let existing):
+                showBanner("\(existing.lastPathComponent) already exists in that folder.", true)
+            }
+        } catch {
+            showBanner("Could not rename app: \(error.localizedDescription)", true)
         }
     }
 
@@ -316,9 +350,13 @@ struct GeneralSettingsTab: View {
                 prefs.directLaunchOpensSettings = true
                 prefs.dockShortcutPath = url.path
             }
+            var statusMsg = "Separate Settings & dot-free Dock Shortcut mode enabled."
+            if case .renamed(let renamedURL)? = try? DockShortcutManager.syncMainAppBundleName(asSettingsApp: true) {
+                statusMsg = "Separate Mode enabled & main app renamed to \(renamedURL.lastPathComponent)."
+            }
             installedShortcutURL = url
             DockShortcutManager.revealInFinder(url)
-            showBanner("Separate Settings & dot-free Dock Shortcut mode enabled.", false)
+            showBanner(statusMsg, false)
         } catch {
             showBanner(error.localizedDescription, true)
         }

@@ -243,7 +243,7 @@ struct LauncherRootView: View {
                         focusSearchIfAppropriate()
                     }
                 )
-                .transition(accessibility.reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
+                .transition(effectiveReduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.97)))
             }
 
             if let smart = store.openSmartFolder {
@@ -399,20 +399,24 @@ struct LauncherRootView: View {
             installRouters()
             focusSearchIfAppropriate()
         }
-        .onChange(of: store.isVisible) { _, visible in
-            if visible {
-                focusSearchIfAppropriate()
-                if isSearchActive && store.selectedEntryID == nil {
-                    store.selectedEntryID = searchResults.first?.id
-                } else if !isSearchActive {
-                    store.selectedEntryID = nil
+        .background(
+            LauncherVisibilityBridge(
+                store: store,
+                onBecameVisible: {
+                    focusSearchIfAppropriate()
+                    if isSearchActive && store.selectedEntryID == nil {
+                        store.selectedEntryID = currentResults.first?.id
+                    } else if !isSearchActive {
+                        store.selectedEntryID = nil
+                    }
+                },
+                onBecameHidden: {
+                    dragCoordinator.clear()
+                    isEditingFolderTitle = false
+                    store.quickActionsApp = nil
                 }
-            } else {
-                dragCoordinator.clear()
-                isEditingFolderTitle = false
-                store.quickActionsApp = nil
-            }
-        }
+            )
+        )
         .onChange(of: store.searchQuery) { _, _ in
             store.selectedEntryID = isSearchActive ? searchResults.first?.id : nil
         }
@@ -933,5 +937,24 @@ struct LauncherRootView: View {
         let step = forward ? 1 : -1
         let nextIdx = (currentIdx + step + allFilters.count) % allFilters.count
         store.selectedFilter = allFilters[nextIdx]
+    }
+}
+
+private struct LauncherVisibilityBridge: View {
+    @Bindable var store: GlassPadStore
+    let onBecameVisible: () -> Void
+    let onBecameHidden: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .onChange(of: store.isVisible) { _, visible in
+                if visible {
+                    onBecameVisible()
+                } else {
+                    onBecameHidden()
+                }
+            }
     }
 }

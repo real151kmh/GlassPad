@@ -47,7 +47,6 @@ struct AppGridView: View {
             && !store.isEditMode
     }
 
-    private static let eagerGridThreshold = 160
     private let gridHorizontalPadding: CGFloat = 20
     private let continuousTopPadding: CGFloat = 8
     private let pagedTopPadding: CGFloat = 8
@@ -192,65 +191,29 @@ struct AppGridView: View {
                             .frame(height: 1)
                             .id("grid-top-anchor")
 
-                        Group {
-                            if entries.count <= Self.eagerGridThreshold {
-                                let rowCount = (entries.count + columns - 1) / columns
-                                VStack(alignment: .leading, spacing: rowSpacing) {
-                                    ForEach(0..<rowCount, id: \.self) { rowIndex in
-                                        let rowStart = rowIndex * columns
-                                        let rowEnd = min(entries.count, rowStart + columns)
-                                        HStack(alignment: .top, spacing: appearance.gridSpacing) {
-                                            ForEach(rowStart..<rowEnd, id: \.self) { index in
-                                                let entry = entries[index]
-                                                entryView(
-                                                    entry,
-                                                    slotIndex: index,
-                                                    pageOffset: 0,
-                                                    visibleSliceCount: entries.count,
-                                                    columns: columns,
-                                                    tileWidth: tileWidth,
-                                                    tileHeight: tileHeight,
-                                                    rowSpacing: rowSpacing,
-                                                    topPadding: continuousTopPadding,
-                                                    viewportWidth: viewportWidth,
-                                                    totalPages: 1,
-                                                    isPaged: false,
-                                                    quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
-                                                    folderBadgeName: nil,
-                                                    style: style
-                                                )
-                                                .id(entry.id)
-                                            }
-                                        }
-                                        .frame(height: tileHeight, alignment: .top)
-                                    }
-                                }
-                            } else {
-                                LazyVGrid(
-                                    columns: Array(repeating: GridItem(.fixed(tileWidth), spacing: appearance.gridSpacing), count: columns),
-                                    spacing: rowSpacing
-                                ) {
-                                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                                        entryView(
-                                            entry,
-                                            slotIndex: index,
-                                            pageOffset: 0,
-                                            visibleSliceCount: entries.count,
-                                            columns: columns,
-                                            tileWidth: tileWidth,
-                                            tileHeight: tileHeight,
-                                            rowSpacing: rowSpacing,
-                                            topPadding: continuousTopPadding,
-                                            viewportWidth: viewportWidth,
-                                            totalPages: 1,
-                                            isPaged: false,
-                                            quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
-                                            folderBadgeName: nil,
-                                            style: style
-                                        )
-                                        .id(entry.id)
-                                    }
-                                }
+                        LazyVGrid(
+                            columns: Array(repeating: GridItem(.fixed(tileWidth), spacing: appearance.gridSpacing), count: columns),
+                            spacing: rowSpacing
+                        ) {
+                            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                                entryView(
+                                    entry,
+                                    slotIndex: index,
+                                    pageOffset: 0,
+                                    visibleSliceCount: entries.count,
+                                    columns: columns,
+                                    tileWidth: tileWidth,
+                                    tileHeight: tileHeight,
+                                    rowSpacing: rowSpacing,
+                                    topPadding: continuousTopPadding,
+                                    viewportWidth: viewportWidth,
+                                    totalPages: 1,
+                                    isPaged: false,
+                                    quickLaunchDigit: (index < 9 && entry.appID != nil) ? (index + 1) : nil,
+                                    folderBadgeName: nil,
+                                    style: style
+                                )
+                                .id(entry.id)
                             }
                         }
                         .padding(.horizontal, gridHorizontalPadding)
@@ -516,7 +479,7 @@ struct AppGridView: View {
                     )
                 )
                 .id("page-\(currentPage)")
-                .transition(accessibility.reduceMotion ? .identity : .opacity)
+                .transition(effectiveReduceMotion ? .identity : .opacity)
 
                 if dragCoordinator.isDragging && totalPages > 1 {
                     HStack {

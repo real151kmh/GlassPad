@@ -59,7 +59,14 @@ enum SettingsDestination: String, Hashable, Identifiable {
     static let advancedItems: [SettingsDestination] = [.advGeneral, .advAppearance, .advLayout, .advGestures, .advApps, .advBattery, .advBackup]
 }
 
-/// Native macOS Settings window organized into Simple, Advanced, and Info sidebar sections with live side-by-side preview.
+enum SettingsMode: String, CaseIterable, Identifiable {
+    case simple = "Simple"
+    case advanced = "Advanced"
+
+    var id: String { rawValue }
+}
+
+/// Native macOS Settings window with switchable Simple and Advanced sidebar modes and live side-by-side preview.
 struct SettingsView: View {
     @Bindable var store: GlassPadStore
     @Bindable var loginItemManager: LoginItemManager
@@ -69,34 +76,91 @@ struct SettingsView: View {
     let onCenterFloatingWindow: @MainActor () -> Void
     let onOpenSetupWizard: @MainActor () -> Void
 
+    @AppStorage("glasspad.settingsMode") private var settingsMode: SettingsMode = .simple
     @State private var selectedTab: SettingsDestination = .simpleBasics
     @State private var statusBanner: (message: String, isError: Bool)?
     @State private var bannerTask: Task<Void, Never>?
 
+    static func mappedDestination(from current: SettingsDestination, to mode: SettingsMode) -> SettingsDestination {
+        switch mode {
+        case .simple:
+            switch current {
+            case .simpleBasics, .simpleLook, .simpleControls, .simpleBattery, .about:
+                return current
+            case .advGeneral, .advBackup:
+                return .simpleBasics
+            case .advAppearance, .advLayout, .advApps:
+                return .simpleLook
+            case .advGestures:
+                return .simpleControls
+            case .advBattery:
+                return .simpleBattery
+            }
+        case .advanced:
+            switch current {
+            case .advGeneral, .advAppearance, .advLayout, .advGestures, .advApps, .advBattery, .advBackup, .about:
+                return current
+            case .simpleBasics:
+                return .advGeneral
+            case .simpleLook:
+                return .advAppearance
+            case .simpleControls:
+                return .advGestures
+            case .simpleBattery:
+                return .advBattery
+            }
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             List(selection: $selectedTab) {
-                Section("Simple") {
-                    ForEach(SettingsDestination.simpleItems) { item in
-                        Label(item.title, systemImage: item.symbolName)
-                            .tag(item)
+                if settingsMode == .simple {
+                    Section {
+                        ForEach(SettingsDestination.simpleItems) { item in
+                            Label(item.title, systemImage: item.symbolName)
+                                .tag(item)
+                        }
+                    }
+                } else {
+                    Section {
+                        ForEach(SettingsDestination.advancedItems) { item in
+                            Label(item.title, systemImage: item.symbolName)
+                                .tag(item)
+                        }
                     }
                 }
 
-                Section("Advanced") {
-                    ForEach(SettingsDestination.advancedItems) { item in
-                        Label(item.title, systemImage: item.symbolName)
-                            .tag(item)
-                    }
-                }
-
-                Section("Info") {
+                Section {
                     Label(SettingsDestination.about.title, systemImage: SettingsDestination.about.symbolName)
                         .tag(SettingsDestination.about)
                 }
             }
             .listStyle(.sidebar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 8) {
+                    Picker("Settings Mode", selection: $settingsMode) {
+                        ForEach(SettingsMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
+                    Divider()
+                }
+                .background(.bar)
+            }
             .navigationSplitViewColumnWidth(min: 196, ideal: 212, max: 240)
+            .onAppear {
+                selectedTab = Self.mappedDestination(from: selectedTab, to: settingsMode)
+            }
+            .onChange(of: settingsMode) { _, newMode in
+                selectedTab = Self.mappedDestination(from: selectedTab, to: newMode)
+            }
         } detail: {
             VStack(spacing: 0) {
                 if let banner = statusBanner {

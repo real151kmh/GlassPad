@@ -37,7 +37,8 @@ enum WindowLevelPolicy: Sendable {
         launcherIsFullscreen: Bool,
         isSettingsPreview: Bool = true
     ) -> NSWindow.Level {
-        guard launcherVisible, isSettingsPreview || launcherIsFullscreen, let base = launcherLevel else {
+        _ = launcherIsFullscreen
+        guard launcherVisible, isSettingsPreview, let base = launcherLevel else {
             return .normal
         }
         return NSWindow.Level(rawValue: base.rawValue + 1)
@@ -331,6 +332,7 @@ final class CenterSnapGuideOverlay {
         layoutCard(in: targetFrame.size, cornerRadius: corner)
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
         if wasAlreadyShowing || reduceMotion {
             alphaAnimator.cancel(invokeCompletion: false)
             resetLayerTransform(cardContainer.layer)
@@ -383,6 +385,7 @@ final class CenterSnapGuideOverlay {
 
         guard let previewPanel, previewPanel.isVisible else { return }
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
 
         if !animated || reduceMotion {
             alphaAnimator.cancel(invokeCompletion: false)
@@ -595,6 +598,7 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
     private var isTranslationOnly = false
     private var duration: CFTimeInterval = 0.20
     private var startTimestamp: CFTimeInterval = 0
+    private var lastRenderedTimestamp: CFTimeInterval = 0
     private var completion: (@MainActor () -> Void)?
 
     private(set) var isAnimating = false
@@ -635,6 +639,7 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
             && abs(startFrame.size.height - targetFrame.size.height) < 0.25
         self.duration = duration
         self.startTimestamp = 0
+        self.lastRenderedTimestamp = 0
         self.completion = completion
         self.isAnimating = true
 
@@ -655,6 +660,7 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
         isAnimating = false
         isTranslationOnly = false
         startTimestamp = 0
+        lastRenderedTimestamp = 0
         if invokeCompletion {
             finish?()
         }
@@ -672,6 +678,13 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
 
         let elapsed = max(0, link.timestamp - startTimestamp)
         let linear = min(1.0, elapsed / max(0.016, duration))
+        if PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz,
+           linear < 1.0,
+           lastRenderedTimestamp > 0,
+           (link.timestamp - lastRenderedTimestamp) < 0.0160 {
+            return
+        }
+        lastRenderedTimestamp = link.timestamp
         // Smooth ease-out quartic curve tailored for 120Hz magnetic settle & resize.
         let eased = 1.0 - pow(1.0 - linear, 4.0)
 
@@ -719,6 +732,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
     private var toAlpha: CGFloat = 1.0
     private var duration: CFTimeInterval = 0.18
     private var startTimestamp: CFTimeInterval = 0
+    private var lastRenderedTimestamp: CFTimeInterval = 0
     private var useEaseIn: Bool = false
     private var onProgress: (@MainActor (_ eased: CGFloat) -> Void)?
     private var completion: (@MainActor () -> Void)?
@@ -749,6 +763,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         self.toAlpha = targetAlpha
         self.duration = duration
         self.startTimestamp = 0
+        self.lastRenderedTimestamp = 0
         self.useEaseIn = easeIn
         self.onProgress = onProgress
         self.completion = completion
@@ -769,6 +784,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         onProgress = nil
         window = nil
         startTimestamp = 0
+        lastRenderedTimestamp = 0
         if invokeCompletion {
             finish?()
         }
@@ -781,12 +797,18 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         }
 
         if startTimestamp <= 0 {
-            let frameStep = min(0.016, max(0.001, link.targetTimestamp - link.timestamp))
-            startTimestamp = link.timestamp - frameStep
+            startTimestamp = link.timestamp
         }
 
         let elapsed = max(0, link.timestamp - startTimestamp)
         let linear = min(1.0, elapsed / max(0.016, duration))
+        if PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz,
+           linear < 1.0,
+           lastRenderedTimestamp > 0,
+           (link.timestamp - lastRenderedTimestamp) < 0.0160 {
+            return
+        }
+        lastRenderedTimestamp = link.timestamp
         let eased = useEaseIn
             ? (1.0 - (1.0 - linear) * (1.0 - linear))
             : (1.0 - pow(1.0 - linear, 3.0))

@@ -131,14 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.launcherController?.reapplyGlassAppearanceOnly()
             self.launcherController?.updateIdleMemoryTrimSchedule()
+            self.gestureEngine.setFrameRateCappedTo60Hz(profile.capFrameRateTo60Hz)
             if self.lastPauseHotCorners != profile.pauseHotCorners {
                 self.lastPauseHotCorners = profile.pauseHotCorners
-                self.gestureEngine.configure(
-                    with: self.store.preferences.gestures,
-                    pauseHotCorners: profile.pauseHotCorners
-                ) { [weak self] in
-                    self?.launcherController?.isPanelVisible ?? false
-                }
+                self.gestureEngine.setHotCornersPaused(profile.pauseHotCorners)
             }
         }
 
@@ -500,13 +496,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcher.toggle()
         }
 
-        gestureEngine.onHardwareLaunchpadKeyTriggered = { [weak self] in
-            guard let self, let launcher = self.launcherController else { return }
-            let hapticsOn = self.store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
-            HapticFeedback.perform(.alignment, enabled: hapticsOn)
-            launcher.toggle()
-        }
-
         gestureEngine.onInteractivePinch = { [weak self] phase, triggered in
             guard let self, let launcher = self.launcherController else { return }
             if case .ended(_, true, _) = phase, triggered != nil {
@@ -542,14 +531,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSApp.activationPolicy() != targetPolicy {
             NSApp.setActivationPolicy(targetPolicy)
         }
+        let appTitle = prefs.directLaunchOpensSettings ? "GlassPad Settings" : "GlassPad"
+        if let appMenuItem = NSApp.mainMenu?.items.first {
+            appMenuItem.title = appTitle
+            appMenuItem.submenu?.title = appTitle
+        }
         statusBarController?.setVisible(prefs.visibilityMode.showsMenuBarIcon)
+        gestureEngine.ensureMonitoringAlive()
     }
 
     private func applyPreferences(_ prefs: GlassPadPreferences) {
         let prev = lastAppliedPreferences
         lastAppliedPreferences = prefs
 
-        if prev == nil || prev?.visibilityMode != prefs.visibilityMode || prev?.showSettingsInDockWhenOpen != prefs.showSettingsInDockWhenOpen {
+        if prev == nil || prev?.visibilityMode != prefs.visibilityMode
+            || prev?.showSettingsInDockWhenOpen != prefs.showSettingsInDockWhenOpen
+            || prev?.directLaunchOpensSettings != prefs.directLaunchOpensSettings {
             syncActivationPolicy()
         }
 
@@ -574,8 +571,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defaultIdleTrimMinutes: prefs.idleMemoryTrimMinutes
         )
 
-        let pauseHotCorners = PowerStateMonitor.shared.effectiveProfile.pauseHotCorners
-        if prev == nil || prev?.gestures != prefs.gestures || pauseHotCorners != lastPauseHotCorners {
+        let activeProfile = PowerStateMonitor.shared.effectiveProfile
+        gestureEngine.setFrameRateCappedTo60Hz(activeProfile.capFrameRateTo60Hz)
+        let pauseHotCorners = activeProfile.pauseHotCorners
+        if prev == nil || prev?.gestures != prefs.gestures {
             lastPauseHotCorners = pauseHotCorners
             gestureEngine.configure(
                 with: prefs.gestures,
@@ -583,6 +582,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ) { [weak self] in
                 self?.launcherController?.isPanelVisible ?? false
             }
+        } else if pauseHotCorners != lastPauseHotCorners {
+            lastPauseHotCorners = pauseHotCorners
+            gestureEngine.setHotCornersPaused(pauseHotCorners)
         }
 
         if prev?.enableNestedControlGlass != prefs.enableNestedControlGlass {

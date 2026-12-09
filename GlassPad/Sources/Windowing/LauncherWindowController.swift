@@ -31,6 +31,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var appliedPresentationMode: PresentationMode?
     private(set) var isSettingsPreviewActive = false
     private var activeInteractivePinch: InteractivePinchDirection?
+    private var lastInteractivePinchProgress: Double = 0
     private var lastInteractivePinchVelocity: Double = 0
     private var currentVisualScale: CGFloat = 1.0
     private var isAnimatingOut = false
@@ -45,6 +46,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private var lastResignAutoDismissUptime: TimeInterval = -10
     private var currentComputedColumns = 6
     private var idleMemoryTrimTask: Task<Void, Never>?
+    private var pinchWatchdogTask: Task<Void, Never>?
+
+    private final class GlobalMonitorBox: @unchecked Sendable {
+        var token: Any?
+
+        deinit {
+            if let token {
+                NSEvent.removeMonitor(token)
+            }
+        }
+    }
+    private let outsideClickMonitorBox = GlobalMonitorBox()
 
     private let snapGuideOverlay = CenterSnapGuideOverlay()
     private let frameAnimator = DisplayLinkWindowFrameAnimator()
@@ -73,6 +86,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         let edge = closedEdgeScale(for: mode)
         let clamped = min(max(openProgress, 0.0), 1.0)
         return edge + (1.0 - edge) * clamped
+    }
+
+    static func shouldCommitInteractivePinch(progress: Double, velocity: Double) -> Bool {
+        progress >= 0.65 || (progress >= 0.40 && velocity >= -1.2) || (progress >= 0.16 && velocity >= 1.2)
     }
 
     /// Dynamic floating height should only compact while a search query is actively filtering results.
@@ -184,7 +201,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     func show(forSettingsPreview: Bool = false) {
         idleMemoryTrimTask?.cancel()
         idleMemoryTrimTask = nil
+        pinchWatchdogTask?.cancel()
+        pinchWatchdogTask = nil
         activeInteractivePinch = nil
+        lastInteractivePinchProgress = 0
+        lastInteractivePinchVelocity = 0
 
         let settingsWin = settingsWindowProvider()
         let isPreview = forSettingsPreview
@@ -218,6 +239,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
         applyGlassAppearance()
         glassContainer?.setBackdropActive(true)
+        syncPanelSurfaceProperties(for: mode, on: panel)
 
         let token = UUID()
         animationToken = token
@@ -231,8 +253,12 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             self?.store.prewarmIconsIfNeeded()
         }
 
+        panel.contentView?.layoutSubtreeIfNeeded()
+
         let accessibilityReduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let batteryReduceAnimations = PowerStateMonitor.shared.effectiveProfile.reduceAnimations
+        let simplifyBackdrop = PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
 
         if accessibilityReduceMotion {
             frameAnimator.cancel(invokeCompletion: false)
@@ -240,6 +266,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             setZoomRasterization(false, on: panel)
             applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+            installOutsideClickMonitorIfNeeded()
             onPresentationStateChanged()
             return
         }
@@ -248,20 +275,53 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             frameAnimator.cancel(invokeCompletion: false)
             alphaAnimator.cancel(invokeCompletion: false)
             setZoomRasterization(false, on: panel)
+            if simplifyBackdrop {
+                let startOpacity: Float = panel.isVisible
+                    ? (panel.contentView?.layer?.presentation()?.opacity ?? panel.contentView?.layer?.opacity ?? 1.0)
+                    : 0.0
+                panel.alphaValue = 1.0
+                applyLayerScale(1.0, on: panel)
+                if let containerLayer = panel.contentView?.layer {
+                    containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
+                    containerLayer.opacity = startOpacity
+                    CATransaction.commit()
+                }
+                orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+                installOutsideClickMonitorIfNeeded()
+                onPresentationStateChanged()
+                if let containerLayer = panel.contentView?.layer {
+                    let anim = CABasicAnimation(keyPath: "opacity")
+                    anim.fromValue = NSNumber(value: startOpacity)
+                    anim.toValue = NSNumber(value: Float(1.0))
+                    anim.duration = 0.14
+                    anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    anim.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(true)
+                    containerLayer.opacity = 1.0
+                    CATransaction.commit()
+                    containerLayer.add(anim, forKey: Self.opacityAnimationKey)
+                }
+                return
+            }
+
             let startAlpha: CGFloat = panel.isVisible ? panel.alphaValue : 0.0
             applyVisualState(alpha: startAlpha, scale: 1.0, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+            installOutsideClickMonitorIfNeeded()
             onPresentationStateChanged()
             alphaAnimator.animate(
                 window: panel,
                 from: startAlpha,
                 to: 1.0,
-                duration: 0.10,
+                duration: 0.14,
                 easeIn: false,
                 completion: { [weak self] in
                     guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
                     self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
-                    panel.invalidateShadow()
+                    if panel.hasShadow { panel.invalidateShadow() }
                 }
             )
             return
@@ -274,8 +334,10 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
             alphaAnimator.cancel(invokeCompletion: false)
             setZoomRasterization(true, on: panel)
+            panel.hasShadow = false
             applyVisualState(alpha: startAlpha, scale: startScale, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+            installOutsideClickMonitorIfNeeded()
             startPerfDisplayLinkIfEnabled()
             onPresentationStateChanged()
 
@@ -294,13 +356,15 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
                 self.setZoomRasterization(false, on: panel)
                 self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
-                panel.invalidateShadow()
+                self.syncPanelSurfaceProperties(for: mode, on: panel)
+                if panel.hasShadow { panel.invalidateShadow() }
             }
         } else {
             alphaAnimator.cancel(invokeCompletion: false)
             setZoomRasterization(false, on: panel)
             applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
             orderPanelOnShow(panel, mode: mode, forSettingsPreview: isPreview, deferKeyFocus: false)
+            installOutsideClickMonitorIfNeeded()
             onPresentationStateChanged()
         }
     }
@@ -309,12 +373,18 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         snapGuideOverlay.hideImmediately(animated: false)
         frameAnimator.cancel(invokeCompletion: false)
         alphaAnimator.cancel(invokeCompletion: false)
+        pinchWatchdogTask?.cancel()
+        pinchWatchdogTask = nil
+        panel?.cancelBatterySaverScrollThrottle()
+        removeOutsideClickMonitor()
         refreshBooster.stop()
         isUserDraggingWindow = false
         isSnappingToCenter = false
         isApplyingDynamicHeight = false
         isSettingsPreviewActive = false
         activeInteractivePinch = nil
+        lastInteractivePinchProgress = 0
+        lastInteractivePinchVelocity = 0
         armedSnapTargetFrame = nil
 
         guard let panel else {
@@ -347,20 +417,49 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         let accessibilityReduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let batteryReduceAnimations = PowerStateMonitor.shared.effectiveProfile.reduceAnimations
+        let simplifyBackdrop = PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         if accessibilityReduceMotion {
             finishOrderOut(panel: panel, restoreApp: appToRestore)
             return
         }
 
         isAnimatingOut = true
+        if batteryReduceAnimations && simplifyBackdrop {
+            let startOpacity: Float = panel.contentView?.layer?.presentation()?.opacity
+                ?? panel.contentView?.layer?.opacity
+                ?? Float(panel.alphaValue)
+            if let containerLayer = panel.contentView?.layer {
+                containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
+                let anim = CABasicAnimation(keyPath: "opacity")
+                anim.fromValue = NSNumber(value: startOpacity)
+                anim.toValue = NSNumber(value: Float(0.0))
+                anim.duration = 0.12
+                anim.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                anim.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                containerLayer.opacity = 0.0
+                CATransaction.commit()
+                containerLayer.add(anim, forKey: Self.opacityAnimationKey)
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(125))
+                guard let self, self.animationToken == token, let panel = self.panel else { return }
+                self.finishOrderOut(panel: panel, restoreApp: appToRestore)
+            }
+            return
+        }
+
         let mode = currentPresentationMode
         let startAlpha = panel.alphaValue
         let startScale = currentVisualScale
         let targetScale: CGFloat = batteryReduceAnimations ? 1.0 : Self.closedEdgeScale(for: mode)
-        let duration: CFTimeInterval = batteryReduceAnimations ? 0.10 : 0.14
+        let duration: CFTimeInterval = batteryReduceAnimations ? 0.14 : 0.14
         if !batteryReduceAnimations {
             setZoomRasterization(true, on: panel)
         }
+        panel.hasShadow = false
 
         alphaAnimator.animate(
             window: panel,
@@ -399,7 +498,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         switch phase {
         case .changed(let direction, let progress, let velocity):
             let clamped = CGFloat(min(max(progress, 0.0), 1.0))
+            lastInteractivePinchProgress = Double(clamped)
             lastInteractivePinchVelocity = velocity
+            scheduleInteractivePinchWatchdog()
 
             switch direction {
             case .opening:
@@ -412,6 +513,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     isSettingsPreviewActive = false
                     isAnimatingOut = false
                     activeInteractivePinch = .opening
+                    onPresentationStateChanged()
 
                     if let frontApp = NSWorkspace.shared.frontmostApplication,
                        frontApp.bundleIdentifier != Bundle.main.bundleIdentifier {
@@ -422,9 +524,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     guard let panel else { return }
 
                     let targetScreen = screenContainingMouseCursor() ?? NSScreen.main ?? NSScreen.screens.first
-                    let key = displayKey(for: targetScreen)
-                    let hasExternal = NSScreen.screens.count > 1 || (targetScreen != nil && !isBuiltInDisplay(targetScreen))
-                    store.evaluateAutoSwitchSpace(hasExternalDisplay: hasExternal, activeDisplayKey: key)
+                    if NSScreen.screens.count > 1 || store.spaces.count > 1 {
+                        let key = displayKey(for: targetScreen)
+                        let hasExternal = NSScreen.screens.count > 1 || (targetScreen != nil && !isBuiltInDisplay(targetScreen))
+                        store.evaluateAutoSwitchSpace(hasExternalDisplay: hasExternal, activeDisplayKey: key)
+                    }
 
                     let mode = effectivePresentationMode(for: targetScreen)
                     let expectedFrame: NSRect = switch mode {
@@ -438,25 +542,27 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     }
                     applyGlassAppearance()
                     glassContainer?.setBackdropActive(true)
+                    syncPanelSurfaceProperties(for: mode, on: panel)
+                    panel.hasShadow = false
 
                     gestureEngine.setLauncherOpen(false)
                     Task { @MainActor [weak self] in
                         self?.store.prewarmIconsIfNeeded()
                     }
 
-                    panel.ignoresMouseEvents = true
-                    setZoomRasterization(!reduceMotion, on: panel)
+                    setZoomRasterization(false, on: panel)
+                    let visualAlpha = CGFloat(min(1.0, max(0.0, pow(Double(clamped), 0.85))))
                     let initialScale = reduceMotion ? 1.0 : Self.openScale(for: clamped, mode: mode)
-                    applyVisualState(alpha: clamped, scale: initialScale, on: panel)
+                    applyVisualState(alpha: visualAlpha, scale: initialScale, on: panel)
                     orderPanelOnShow(panel, mode: mode, forSettingsPreview: false, deferKeyFocus: true)
                     startPerfDisplayLinkIfEnabled()
-                    onPresentationStateChanged()
                 }
 
                 guard let panel else { return }
                 let mode = currentPresentationMode
+                let visualAlpha = CGFloat(min(1.0, max(0.0, pow(Double(clamped), 0.85))))
                 let scale = reduceMotion ? 1.0 : Self.openScale(for: clamped, mode: mode)
-                applyVisualState(alpha: clamped, scale: scale, on: panel)
+                applyVisualState(alpha: visualAlpha, scale: scale, on: panel)
 
             case .closing:
                 guard let panel, panel.isVisible else { return }
@@ -465,19 +571,25 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     alphaAnimator.cancel(invokeCompletion: false)
                     isAnimatingOut = false
                     activeInteractivePinch = .closing
-                    panel.ignoresMouseEvents = true
-                    setZoomRasterization(!reduceMotion, on: panel)
+                    // Keep mouse/scroll events trapped inside the panel until close commits so background apps never scroll.
+                    panel.ignoresMouseEvents = false
+                    panel.hasShadow = false
+                    setZoomRasterization(false, on: panel)
                 }
                 let openProgress = 1.0 - clamped
+                let visualAlpha = CGFloat(min(1.0, max(0.0, pow(Double(openProgress), 0.85))))
                 let mode = currentPresentationMode
                 let scale = reduceMotion ? 1.0 : Self.openScale(for: openProgress, mode: mode)
-                applyVisualState(alpha: openProgress, scale: scale, on: panel)
+                applyVisualState(alpha: visualAlpha, scale: scale, on: panel)
             }
 
         case .ended(let direction, let completed, _):
+            pinchWatchdogTask?.cancel()
+            pinchWatchdogTask = nil
             let wasInteractiveDirection = activeInteractivePinch
             let capturedVelocity = lastInteractivePinchVelocity
             activeInteractivePinch = nil
+            lastInteractivePinchProgress = 0
             lastInteractivePinchVelocity = 0
 
             let shouldRemainOpen = (direction == .opening && completed) || (direction == .closing && !completed)
@@ -491,6 +603,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 if !shouldRemainOpen {
                     store.isVisible = false
                     gestureEngine.setLauncherOpen(false)
+                    removeOutsideClickMonitor()
                 }
                 return
             }
@@ -498,6 +611,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             if direction == .opening && !completed && !panel.isVisible {
                 store.isVisible = false
                 gestureEngine.setLauncherOpen(false)
+                removeOutsideClickMonitor()
                 return
             }
 
@@ -513,16 +627,24 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                 gestureEngine.setLauncherOpen(true)
                 panel.ignoresMouseEvents = false
 
+                if !isSettingsPreviewActive,
+                   let settingsWin = settingsWindowProvider(),
+                   settingsWin.level != .normal {
+                    settingsWin.level = .normal
+                }
+                NSApp.activate()
                 panel.orderFrontRegardless()
                 panel.makeKeyAndOrderFront(nil)
                 panel.makeKey()
+                installOutsideClickMonitorIfNeeded()
 
                 let startAlpha = panel.alphaValue
                 let startScale = currentVisualScale
                 if reduceMotion {
                     setZoomRasterization(false, on: panel)
                     applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
-                    panel.invalidateShadow()
+                    syncPanelSurfaceProperties(for: mode, on: panel)
+                    if panel.hasShadow { panel.invalidateShadow() }
                     onPresentationStateChanged()
                     return
                 }
@@ -545,7 +667,8 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                     guard let self, self.animationToken == token, !self.isAnimatingOut, let panel = self.panel else { return }
                     self.setZoomRasterization(false, on: panel)
                     self.applyVisualState(alpha: 1.0, scale: 1.0, on: panel)
-                    panel.invalidateShadow()
+                    self.syncPanelSurfaceProperties(for: mode, on: panel)
+                    if panel.hasShadow { panel.invalidateShadow() }
                     self.onPresentationStateChanged()
                 }
             } else {
@@ -654,7 +777,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
            settingsWin.isVisible {
             panel.order(.below, relativeTo: settingsWin.windowNumber)
         }
-        panel.hasShadow = (mode == .floating)
+        syncPanelSurfaceProperties(for: mode, on: panel)
         panel.minSize = mode == .floating ? minFloatingSize : NSSize(width: 320, height: 240)
 
         let targetScreen = preferredScreen ?? panel.screen ?? screenContainingMouseCursor() ?? NSScreen.main ?? NSScreen.screens.first
@@ -680,7 +803,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         if !animated || !isPanelVisible || reduceMotion {
             applyLayerScale(1.0, on: panel)
-            panel.invalidateShadow()
+            if panel.hasShadow { panel.invalidateShadow() }
             onPresentationStateChanged()
             return
         }
@@ -712,7 +835,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
                settingsWin.isVisible {
                 panel.order(.below, relativeTo: settingsWin.windowNumber)
             }
-            panel.invalidateShadow()
+            if panel.hasShadow { panel.invalidateShadow() }
             self.onPresentationStateChanged()
         }
     }
@@ -746,6 +869,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             )
             let targetFrame = NSRect(origin: centeredOrigin, size: panel.frame.size)
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                || PowerStateMonitor.shared.effectiveProfile.reduceAnimations
 
             armedSnapTargetFrame = nil
             isSnappingToCenter = true
@@ -953,6 +1077,81 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    private func scheduleInteractivePinchWatchdog() {
+        pinchWatchdogTask?.cancel()
+        pinchWatchdogTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled,
+                  let self,
+                  let dir = self.activeInteractivePinch else {
+                return
+            }
+            let commit = Self.shouldCommitInteractivePinch(
+                progress: self.lastInteractivePinchProgress,
+                velocity: self.lastInteractivePinchVelocity
+            )
+            self.gestureEngine.resetActiveGesture()
+            self.handleInteractivePinch(
+                phase: .ended(direction: dir, completed: commit, progress: self.lastInteractivePinchProgress)
+            )
+        }
+    }
+
+    private func installOutsideClickMonitorIfNeeded() {
+        guard outsideClickMonitorBox.token == nil else { return }
+        outsideClickMonitorBox.token = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleGlobalOutsideClick()
+            }
+        }
+    }
+
+    private func removeOutsideClickMonitor() {
+        if let token = outsideClickMonitorBox.token {
+            NSEvent.removeMonitor(token)
+            outsideClickMonitorBox.token = nil
+        }
+    }
+
+    private var canAutoDismissOnOutsideInteraction: Bool {
+        !suppressResignDismiss
+            && activeInteractivePinch == nil
+            && !isSettingsPreviewActive
+            && ProcessInfo.processInfo.systemUptime - lastShowUptime >= 0.15
+            && store.preferences.autoDismissOnClickOutside
+            && store.inspectingApp == nil
+            && store.customizingApp == nil
+            && store.customizingFolderID == nil
+            && store.customizingSmartFolderID == nil
+            && store.quickActionsApp == nil
+            && store.pendingTrashApp == nil
+            && !store.showEmptyTrashConfirm
+            && !store.showPinItemSheet
+            && !store.showSmartFolderSheet
+            && !store.showWhatsNewSheet
+            && isPanelVisible
+    }
+
+    private func handleGlobalOutsideClick() {
+        guard canAutoDismissOnOutsideInteraction, let panel else { return }
+        let clickPt = NSEvent.mouseLocation
+        if panel.frame.contains(clickPt) {
+            return
+        }
+        if let settingsWin = settingsWindowProvider(), settingsWin.isVisible, settingsWin.frame.contains(clickPt) {
+            return
+        }
+        for win in NSApp.windows where win !== panel && win.isVisible && win.frame.contains(clickPt) {
+            if win.sheetParent != nil || win.parent === panel || WindowLevelPolicy.isAuxiliaryPanel(win) {
+                return
+            }
+        }
+        lastResignAutoDismissUptime = ProcessInfo.processInfo.systemUptime
+        hide(restorePreviousApp: false)
+    }
+
     // MARK: - NSWindowDelegate
 
     func windowDidResignKey(_ notification: Notification) {
@@ -966,22 +1165,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             return
         }
 
-        guard !suppressResignDismiss,
-              activeInteractivePinch == nil,
-              !isSettingsPreviewActive,
-              ProcessInfo.processInfo.systemUptime - lastShowUptime >= 0.30,
-              store.preferences.autoDismissOnClickOutside,
-              store.inspectingApp == nil,
-              store.customizingApp == nil,
-              store.customizingFolderID == nil,
-              store.customizingSmartFolderID == nil,
-              store.quickActionsApp == nil,
-              store.pendingTrashApp == nil,
-              !store.showEmptyTrashConfirm,
-              !store.showPinItemSheet,
-              !store.showSmartFolderSheet,
-              !store.showWhatsNewSheet,
-              isPanelVisible else {
+        guard canAutoDismissOnOutsideInteraction else {
             return
         }
         lastResignAutoDismissUptime = ProcessInfo.processInfo.systemUptime
@@ -1041,6 +1225,11 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         panel.collectionBehavior = Self.launcherCollectionBehavior
         panel.isExcludedFromWindowsMenu = true
         applyWindowLevel(for: mode)
+        if !forSettingsPreview,
+           let settingsWin = settingsWindowProvider(),
+           settingsWin.level != .normal {
+            settingsWin.level = .normal
+        }
         if forSettingsPreview,
            let settingsWin = settingsWindowProvider(),
            settingsWin.isVisible {
@@ -1049,6 +1238,7 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         } else if deferKeyFocus {
             panel.orderFrontRegardless()
         } else {
+            NSApp.activate()
             panel.orderFrontRegardless()
             panel.makeKeyAndOrderFront(nil)
             panel.makeKey()
@@ -1057,9 +1247,20 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
     private func finishOrderOut(panel: LauncherPanel, restoreApp: NSRunningApplication?) {
         isAnimatingOut = false
+        pinchWatchdogTask?.cancel()
+        pinchWatchdogTask = nil
+        panel.cancelBatterySaverScrollThrottle()
+        removeOutsideClickMonitor()
         dynamicBaseFloatingFrame = nil
         stopPerfDisplayLinkAndFlush()
         setZoomRasterization(false, on: panel)
+        if let containerLayer = panel.contentView?.layer {
+            containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            containerLayer.opacity = 1.0
+            CATransaction.commit()
+        }
         panel.alphaValue = 0.0
         panel.orderOut(nil)
         CATransaction.flush()
@@ -1071,15 +1272,22 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     }
 
     private func applyVisualState(alpha: CGFloat, scale: CGFloat, on panel: LauncherPanel) {
+        if let containerLayer = panel.contentView?.layer {
+            containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            containerLayer.opacity = 1.0
+            CATransaction.commit()
+        }
         panel.alphaValue = alpha
         applyLayerScale(scale, on: panel)
     }
 
     private func setZoomRasterization(_ enabled: Bool, on panel: LauncherPanel) {
-        guard let layer = hostingView?.layer else { return }
-        let scale = max(1.0, panel.screen?.backingScaleFactor ?? panel.backingScaleFactor)
-        layer.shouldRasterize = enabled
-        layer.rasterizationScale = scale
+        _ = enabled
+        // Keep layer rasterization disabled during animated/interactive zooms to avoid synchronous Retina bitmap blit hitches.
+        hostingView?.layer?.shouldRasterize = false
+        panel.contentView?.layer?.shouldRasterize = false
     }
 
     private func applyLayerScale(_ scale: CGFloat, on panel: LauncherPanel) {
@@ -1089,28 +1297,41 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             ? CATransform3DIdentity
             : centeredScaleTransform(scale: scale, size: panel.frame.size)
 
-        let scaleHostingOnly = (currentPresentationMode == .floating)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
+        // Always scale only hostingLayer so SkyLight never reallocates or re-blurs full-screen glass subtrees.
         if let hostingLayer = hostingView?.layer {
             hostingLayer.removeAnimation(forKey: Self.scaleAnimationKey)
             hostingLayer.anchorPoint = CGPoint(x: 0, y: 0)
             hostingLayer.position = .zero
-            hostingLayer.transform = scaleHostingOnly ? transform : CATransform3DIdentity
+            hostingLayer.transform = transform
         }
 
         if let containerLayer = panel.contentView?.layer {
             containerLayer.removeAnimation(forKey: Self.scaleAnimationKey)
-            containerLayer.removeAnimation(forKey: Self.opacityAnimationKey)
             containerLayer.removeAnimation(forKey: Self.modeTransitionAnimationKey)
             containerLayer.anchorPoint = CGPoint(x: 0, y: 0)
             containerLayer.position = .zero
-            containerLayer.opacity = 1.0
-            containerLayer.transform = scaleHostingOnly ? CATransform3DIdentity : transform
+            containerLayer.transform = CATransform3DIdentity
         }
 
         CATransaction.commit()
+    }
+
+    private func syncPanelSurfaceProperties(for mode: PresentationMode, on panel: LauncherPanel) {
+        let simplify = PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
+            || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        if simplify && mode == .fullscreen {
+            let isDark = panel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua
+            panel.hasShadow = false
+            panel.isOpaque = true
+            panel.backgroundColor = isDark ? NSColor(white: 0.09, alpha: 1.0) : NSColor(white: 0.95, alpha: 1.0)
+        } else {
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = (mode == .floating && !simplify)
+        }
     }
 
     private func applyWindowLevel(for mode: PresentationMode) {
@@ -1317,6 +1538,12 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         createdPanel.isVerticalPageSteppingEnabled = { [weak self] in
             self?.store.preferences.verticalScrollSwitchesPages ?? false
         }
+        createdPanel.isPinchSuppressingScroll = { [weak self] in
+            self?.gestureEngine.isSuppressingCompanionScroll() ?? false
+        }
+        createdPanel.isBatterySaver60HzScrollActive = {
+            PowerStateMonitor.shared.effectiveProfile.capFrameRateTo60Hz
+        }
         createdPanel.categoryBarWindowRectProvider = { [weak self] in
             self?.categoryBarWindowRectProvider?()
         }
@@ -1341,6 +1568,9 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
             screen: targetScreen,
             simplifyBackdrop: PowerStateMonitor.shared.effectiveProfile.simplifyGlassBackdrop
         )
+        if let panel {
+            syncPanelSurfaceProperties(for: effectiveMode, on: panel)
+        }
     }
 
     private func displayKey(for screen: NSScreen?) -> String {

@@ -169,7 +169,7 @@ struct OnboardingWizardView: View {
                 welcomeFeatureRow(
                     symbol: "macbook",
                     title: "Tailored to Your Mac",
-                    subtitle: "Choose Pre-26 Launchpad, macOS 26 Tahoe Clear Glass, or macOS 27 ProLED Dark Glass."
+                    subtitle: "Choose macOS Pre-26, macOS 26 Clear Glass, or macOS 27 Dark Glass."
                 )
                 welcomeFeatureRow(
                     symbol: "hand.draw",
@@ -265,7 +265,7 @@ struct OnboardingWizardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("How Should GlassPad Open?")
                     .font(.headline)
-                Text("Enable keyboard shortcuts, the F4 Launchpad key, or multi-finger trackpad gestures.")
+                Text("Enable a keyboard shortcut or multi-finger trackpad gestures.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -287,16 +287,6 @@ struct OnboardingWizardView: View {
                         )
                     )
                 }
-
-                Divider()
-
-                Toggle(
-                    "Use physical F4 / Launchpad key",
-                    isOn: Binding(
-                        get: { gestures.useHardwareLaunchpadKey },
-                        set: { v in store.updatePreferences { $0.gestures.useHardwareLaunchpadKey = v } }
-                    )
-                )
 
                 Divider()
 
@@ -323,7 +313,7 @@ struct OnboardingWizardView: View {
 
     private var stepPermissions: some View {
         VStack(alignment: .leading, spacing: 16) {
-            let needsMonitoring = gestures.globalTrackpadGesturesEnabled || gestures.useHardwareLaunchpadKey
+            let needsMonitoring = gestures.globalTrackpadGesturesEnabled
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Permissions & System Gestures")
@@ -409,7 +399,7 @@ struct OnboardingWizardView: View {
                                 }
                                 Spacer()
                                 if conflict.isEnabledInMacOS != false {
-                                    Button((conflict.destination == .keyboardShortcuts ? "Open Keyboard…" : (conflict.destination == .accessibility || conflict.destination == .inputMonitoring) ? "Open Privacy…" : "Open Trackpad…")) {
+                                    Button((conflict.destination == .accessibility || conflict.destination == .inputMonitoring) ? "Open Privacy…" : "Open Trackpad…") {
                                         gestureEngine.openSystemSettings(conflict.destination)
                                     }
                                     .controlSize(.small)

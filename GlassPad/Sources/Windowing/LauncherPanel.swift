@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import QuartzCore
 
 /// Keyboard and trackpad navigation actions intercepted by `LauncherPanel`.
 enum LauncherKeyAction: Sendable {
@@ -159,6 +160,36 @@ struct ScrollPageGate: Sendable {
     }
 }
 
+/// Coalesces high-rate 120Hz trackpad scroll deltas into strictly `<= 60 fps` batches for Battery Saver mode.
+struct Scroll60HzAccumulator: Sendable {
+    static let minFrameInterval: CFTimeInterval = 0.0160
+
+    private(set) var pendingDeltaY: CGFloat = 0
+    private(set) var lastRenderTimestamp: CFTimeInterval = 0
+
+    mutating func enqueue(deltaY: CGFloat) {
+        pendingDeltaY += deltaY
+    }
+
+    mutating func consumeIfDue(timestamp: CFTimeInterval) -> CGFloat? {
+        guard abs(pendingDeltaY) >= 0.01 else {
+            return nil
+        }
+        if lastRenderTimestamp > 0 && (timestamp - lastRenderTimestamp) < Self.minFrameInterval {
+            return nil
+        }
+        lastRenderTimestamp = timestamp
+        let delta = pendingDeltaY
+        pendingDeltaY = 0
+        return delta
+    }
+
+    mutating func reset() {
+        pendingDeltaY = 0
+        lastRenderTimestamp = 0
+    }
+}
+
 /// Borderless translucent `NSPanel` supporting Floating/Fullscreen modes, native vertical scroll, phase-gated paging, and keyboard shortcuts.
 final class LauncherPanel: NSPanel {
     var onKeyAction: ((LauncherKeyAction) -> Bool)?
@@ -171,10 +202,16 @@ final class LauncherPanel: NSPanel {
     var isSearchQueryEmpty: (() -> Bool)?
     var isPagedLayoutActive: (() -> Bool)?
     var isVerticalPageSteppingEnabled: (() -> Bool)?
+    var isPinchSuppressingScroll: (() -> Bool)?
+    var isBatterySaver60HzScrollActive: (() -> Bool)?
     var categoryBarWindowRectProvider: (() -> NSRect?)?
 
     private var pageGate = ScrollPageGate()
     private weak var cachedPrimaryVerticalScrollView: NSScrollView?
+    private weak var activeThrottledScrollView: NSScrollView?
+    private var scrollThrottleLink: CADisplayLink?
+    private var scrollAccumulator = Scroll60HzAccumulator()
+    private var scrollIdleTicks = 0
     private var commandKeyHeld = false
 
     override var canBecomeKey: Bool { true }
@@ -371,6 +408,9 @@ final class LauncherPanel: NSPanel {
     /// Leaves vertical grid scrolling completely native in Vertical Scroll mode,
     /// isolates category bar scrolling, and applies phase-gated 1-page-per-swipe physics in Paged mode.
     private func handleScrollWheelIfNeeded(_ event: NSEvent) -> Bool {
+        if isPinchSuppressingScroll?() == true {
+            return true
+        }
         LiveScrollGate.markScrollActivity(holdSeconds: 0.20)
 
         let dx = event.scrollingDeltaX
@@ -386,8 +426,21 @@ final class LauncherPanel: NSPanel {
             return false
         }
 
-        // Continuous vertical mode: zero .scrollWheel interception! Let NSScrollView handle 120Hz scrolling natively.
+        // Continuous vertical mode: cap to 60 fps when Battery Saver requests it; otherwise let NSScrollView run at native 120Hz.
         guard isPagedLayoutActive?() == true else {
+            if isBatterySaver60HzScrollActive?() == true,
+               event.hasPreciseScrollingDeltas,
+               abs(dy) >= abs(dx) * 0.5,
+               let scrollView = verticalScrollViewUnder(windowPoint: event.locationInWindow) ?? primaryVerticalGridScrollView() {
+                if event.phase.contains(.began) {
+                    scrollAccumulator.reset()
+                }
+                scrollAccumulator.enqueue(deltaY: dy)
+                scrollIdleTicks = 0
+                activeThrottledScrollView = scrollView
+                ensureBatterySaverScrollLink()
+                return true
+            }
             return false
         }
 
@@ -405,6 +458,62 @@ final class LauncherPanel: NSPanel {
             onHorizontalSwipe?(delta)
         }
         return decision.consumed
+    }
+
+    func cancelBatterySaverScrollThrottle() {
+        if let link = scrollThrottleLink {
+            link.invalidate()
+            scrollThrottleLink = nil
+        }
+        activeThrottledScrollView = nil
+        scrollAccumulator.reset()
+        scrollIdleTicks = 0
+    }
+
+    private func ensureBatterySaverScrollLink() {
+        guard scrollThrottleLink == nil else { return }
+        let link = displayLink(target: self, selector: #selector(handleBatterySaverScrollTick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        scrollThrottleLink = link
+    }
+
+    @objc private func handleBatterySaverScrollTick(_ link: CADisplayLink) {
+        guard isVisible,
+              let scrollView = activeThrottledScrollView ?? primaryVerticalGridScrollView(),
+              let docView = scrollView.documentView else {
+            cancelBatterySaverScrollThrottle()
+            return
+        }
+
+        if let dy = scrollAccumulator.consumeIfDue(timestamp: link.timestamp) {
+            scrollIdleTicks = 0
+            let clipBounds = scrollView.contentView.bounds
+            let maxY = max(0, docView.bounds.height - clipBounds.height)
+            let step = scrollView.contentView.isFlipped ? -dy : dy
+            let nextY = min(max(0, clipBounds.origin.y + step), maxY)
+            if abs(nextY - clipBounds.origin.y) > 0.1 {
+                scrollView.contentView.setBoundsOrigin(NSPoint(x: clipBounds.origin.x, y: nextY))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
+        } else if abs(scrollAccumulator.pendingDeltaY) < 0.01 {
+            scrollIdleTicks += 1
+            if scrollIdleTicks >= 3 {
+                cancelBatterySaverScrollThrottle()
+            }
+        }
+    }
+
+    private func verticalScrollViewUnder(windowPoint: NSPoint) -> NSScrollView? {
+        var view = contentView?.hitTest(windowPoint)
+        while let current = view {
+            if let sv = current as? NSScrollView,
+               sv.hasVerticalScroller || (sv.documentView?.frame.height ?? 0) > sv.frame.height + 2 {
+                return sv
+            }
+            view = current.superview
+        }
+        return nil
     }
 
     private func primaryVerticalGridScrollView() -> NSScrollView? {

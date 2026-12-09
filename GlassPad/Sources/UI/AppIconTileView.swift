@@ -147,7 +147,7 @@ struct AsyncAppIconView: View, Equatable {
             if let cgImage = resolvedImage {
                 Image(decorative: cgImage, scale: max(1.0, displayScale))
                     .resizable()
-                    .interpolation(.medium)
+                    .interpolation(.low)
                     .aspectRatio(contentMode: .fit)
             } else {
                 RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
@@ -206,7 +206,7 @@ struct AsyncPinnedIconView: View, Equatable {
             if let cgImage = resolvedImage {
                 Image(decorative: cgImage, scale: max(1.0, displayScale))
                     .resizable()
-                    .interpolation(.medium)
+                    .interpolation(.low)
                     .aspectRatio(contentMode: .fit)
             } else {
                 RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)

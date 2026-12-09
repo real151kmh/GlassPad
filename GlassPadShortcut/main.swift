@@ -19,9 +19,12 @@ struct GlassPadShortcutLauncher {
         }
 
         let targetURL: URL? = {
-            let preferred = URL(fileURLWithPath: "/Applications/GlassPad.app", isDirectory: true)
-            if FileManager.default.fileExists(atPath: preferred.path) {
-                return preferred
+            let candidates = [
+                URL(fileURLWithPath: "/Applications/GlassPad Settings.app", isDirectory: true),
+                URL(fileURLWithPath: "/Applications/GlassPad.app", isDirectory: true),
+            ]
+            for url in candidates where FileManager.default.fileExists(atPath: url.path) {
+                return url
             }
             return NSWorkspace.shared.urlForApplication(withBundleIdentifier: mainBundleID)
         }()

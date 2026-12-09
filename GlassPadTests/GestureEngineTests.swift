@@ -23,19 +23,22 @@ final class GestureEngineTests: XCTestCase {
         ]
 
         _ = analyzer.process(frame: TouchFrame(timestamp: 1.0, points: spread4), config: config, isLauncherOpen: false)
-        let out4 = analyzer.process(frame: TouchFrame(timestamp: 1.1, points: pinched4), config: config, isLauncherOpen: false)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.1, points: pinched4), config: config, isLauncherOpen: false)
+        let out4 = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: []), config: config, isLauncherOpen: false)
         XCTAssertEqual(out4.triggered, .pinchIn4)
 
         // 5 fingers spread -> pinch inward
         let spread5 = spread4 + [CGPoint(x: 0.5, y: 0.9)]
         let pinched5 = pinched4 + [CGPoint(x: 0.5, y: 0.52)]
         _ = analyzer.process(frame: TouchFrame(timestamp: 2.0, points: spread5), config: config, isLauncherOpen: false)
-        let out5 = analyzer.process(frame: TouchFrame(timestamp: 2.1, points: pinched5), config: config, isLauncherOpen: false)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 2.1, points: pinched5), config: config, isLauncherOpen: false)
+        let out5 = analyzer.process(frame: TouchFrame(timestamp: 2.15, points: []), config: config, isLauncherOpen: false)
         XCTAssertEqual(out5.triggered, .pinchIn5)
 
         // Pinch Out while launcher is open -> dismiss
         _ = analyzer.process(frame: TouchFrame(timestamp: 3.0, points: pinched4), config: config, isLauncherOpen: true)
-        let pinchOut = analyzer.process(frame: TouchFrame(timestamp: 3.1, points: spread4), config: config, isLauncherOpen: true)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 3.1, points: spread4), config: config, isLauncherOpen: true)
+        let pinchOut = analyzer.process(frame: TouchFrame(timestamp: 3.15, points: []), config: config, isLauncherOpen: true)
         XCTAssertEqual(pinchOut.triggered, .pinchOutDismiss)
     }
 
@@ -123,7 +126,16 @@ final class GestureEngineTests: XCTestCase {
         let settle5 = analyzer.process(frame: TouchFrame(timestamp: 1.06, points: land5), config: config, isLauncherOpen: false)
         XCTAssertNil(settle5.triggered)
 
-        let out = analyzer.process(frame: TouchFrame(timestamp: 1.14, points: pinched5), config: config, isLauncherOpen: false)
+        let pinchMoved = analyzer.process(frame: TouchFrame(timestamp: 1.14, points: pinched5), config: config, isLauncherOpen: false)
+        XCTAssertTrue(pinchMoved.shouldSuppressSystemEvent)
+        if case .changed(let dir, let progress, _) = pinchMoved.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertEqual(progress, 1.0, accuracy: 0.001)
+        } else {
+            XCTFail("Expected interactive .changed for staggered 5-finger pinch")
+        }
+
+        let out = analyzer.process(frame: TouchFrame(timestamp: 1.18, points: []), config: config, isLauncherOpen: false)
         XCTAssertEqual(out.triggered, .pinchIn5)
         XCTAssertTrue(out.shouldSuppressSystemEvent)
     }
@@ -318,19 +330,6 @@ final class GestureEngineTests: XCTestCase {
     }
 
     @MainActor
-    func testLaunchpadHardwareKeyMatchingKeyDownAndKeyUp() {
-        XCTAssertEqual(GestureEngine.matchLaunchpadKey(isKeyDown: true, isKeyUp: false, keyCode: 131, hasModifiers: false), .keyDown)
-        XCTAssertEqual(GestureEngine.matchLaunchpadKey(isKeyDown: false, isKeyUp: true, keyCode: 131, hasModifiers: false), .keyUp)
-        XCTAssertEqual(GestureEngine.matchLaunchpadKey(isKeyDown: true, isKeyUp: false, keyCode: 131, hasModifiers: true), .none)
-
-        let launchPanelDown = (Int(NX_KEYTYPE_LAUNCH_PANEL) << 16) | (0x0A << 8)
-        let launchPanelUp = (Int(NX_KEYTYPE_LAUNCH_PANEL) << 16) | (0x0B << 8)
-        XCTAssertEqual(GestureEngine.matchSystemDefinedLaunchpadKey(subtype: 8, data1: launchPanelDown), .keyDown)
-        XCTAssertEqual(GestureEngine.matchSystemDefinedLaunchpadKey(subtype: 8, data1: launchPanelUp), .keyUp)
-        XCTAssertEqual(GestureEngine.matchSystemDefinedLaunchpadKey(subtype: 7, data1: launchPanelDown), .none)
-    }
-
-    @MainActor
     func testSystemConflictResolverMapsEachEnabledTrigger() {
         let snapshot = SystemGesturePrefsSnapshot(
             showLaunchpadGestureEnabled: nil,
@@ -346,15 +345,13 @@ final class GestureEngineTests: XCTestCase {
         // .tap4 alone produces zero conflicts
         var tapOnly = GestureConfiguration()
         tapOnly.globalTrackpadGesturesEnabled = true
-        tapOnly.useHardwareLaunchpadKey = false
         tapOnly.enabledGestures = [.tap4]
         XCTAssertTrue(GestureEngine.resolveSystemConflicts(for: tapOnly, snapshot: snapshot, isMacOS26OrLater: true).isEmpty)
 
-        // All conflicting triggers + F4 key produce explicit entries
+        // All conflicting triggers produce explicit entries
         var fullConfig = GestureConfiguration()
         fullConfig.globalTrackpadGesturesEnabled = true
-        fullConfig.useHardwareLaunchpadKey = true
-        fullConfig.enabledGestures = [.pinchIn4, .pinchIn5, .pinchOutDismiss, .swipeDown4, .swipeUp4, .doubleTap3]
+        fullConfig.enabledGestures = [.pinchIn4, .pinchIn5, .pinchOutDismiss, .pinchOut5Dismiss, .swipeDown4, .swipeUp4, .doubleTap3]
 
         let conflicts = GestureEngine.resolveSystemConflicts(for: fullConfig, snapshot: snapshot, isMacOS26OrLater: true)
         XCTAssertEqual(conflicts.map(\.id), [
@@ -363,14 +360,12 @@ final class GestureEngineTests: XCTestCase {
             "swipe-down-expose",
             "swipe-up-mission-control",
             "double-tap-3-lookup",
-            "hardware-f4-launchpad",
         ])
         XCTAssertEqual(conflicts[0].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[1].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[2].isEnabledInMacOS, false)
         XCTAssertEqual(conflicts[3].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[4].isEnabledInMacOS, false)
-        XCTAssertNil(conflicts[5].isEnabledInMacOS)
         XCTAssertEqual(conflicts[4].destination, .trackpadPointClick)
     }
 
@@ -411,13 +406,15 @@ final class GestureEngineTests: XCTestCase {
         } else {
             XCTFail("Expected .changed opening phase for 3-finger pinch")
         }
-        let fullOpen = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: pinched3), config: config, isLauncherOpen: false)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: pinched3), config: config, isLauncherOpen: false)
+        let fullOpen = analyzer.process(frame: TouchFrame(timestamp: 1.19, points: []), config: config, isLauncherOpen: false)
         XCTAssertEqual(fullOpen.triggered, .pinchIn3)
         XCTAssertTrue(fullOpen.shouldSuppressSystemEvent)
 
         // 3-finger pinch-out dismisses when launcher is open
         _ = analyzer.process(frame: TouchFrame(timestamp: 2.00, points: pinched3), config: config, isLauncherOpen: true)
-        let fullClose = analyzer.process(frame: TouchFrame(timestamp: 2.15, points: spread3), config: config, isLauncherOpen: true)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 2.15, points: spread3), config: config, isLauncherOpen: true)
+        let fullClose = analyzer.process(frame: TouchFrame(timestamp: 2.19, points: []), config: config, isLauncherOpen: true)
         XCTAssertEqual(fullClose.triggered, .pinchOut3Dismiss)
         XCTAssertTrue(fullClose.shouldSuppressSystemEvent)
 
@@ -431,7 +428,8 @@ final class GestureEngineTests: XCTestCase {
         let beforeGrace = staggered.process(frame: TouchFrame(timestamp: 3.02, points: slightlyIn3), config: dualConfig, isLauncherOpen: false)
         XCTAssertNil(beforeGrace.interactivePinch)
         _ = staggered.process(frame: TouchFrame(timestamp: 3.04, points: land4), config: dualConfig, isLauncherOpen: false)
-        let dualOut = staggered.process(frame: TouchFrame(timestamp: 3.12, points: pinched4), config: dualConfig, isLauncherOpen: false)
+        _ = staggered.process(frame: TouchFrame(timestamp: 3.12, points: pinched4), config: dualConfig, isLauncherOpen: false)
+        let dualOut = staggered.process(frame: TouchFrame(timestamp: 3.16, points: []), config: dualConfig, isLauncherOpen: false)
         XCTAssertEqual(dualOut.triggered, .pinchIn4)
     }
 
@@ -446,7 +444,6 @@ final class GestureEngineTests: XCTestCase {
     func testSpotlightTrackpadAppBrowseConflictOverrideOnMacOS26Plus() {
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
-        config.useHardwareLaunchpadKey = false
         config.enabledGestures = [.pinchIn4, .pinchOutDismiss]
 
         // On macOS 26/27, turning off Apps writes com.apple.Spotlight.trackpadAppBrowseEnabled = false
@@ -479,5 +476,266 @@ final class GestureEngineTests: XCTestCase {
             isMacOS26OrLater: true
         )
         XCTAssertEqual(enabledConflicts.first(where: { $0.id == "pinch-in-launchpad" })?.isEnabledInMacOS, true)
+    }
+
+    func testAwaitingReleasePreventsPhantomReverseAndAllowsFastRePinch() {
+        var analyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.sensitivity = 0.55
+
+        let spread4 = [
+            CGPoint(x: 0.2, y: 0.2),
+            CGPoint(x: 0.8, y: 0.2),
+            CGPoint(x: 0.2, y: 0.8),
+            CGPoint(x: 0.8, y: 0.8),
+        ]
+        let slightlyRelaxedPinch4 = [
+            CGPoint(x: 0.447, y: 0.447),
+            CGPoint(x: 0.553, y: 0.447),
+            CGPoint(x: 0.447, y: 0.553),
+            CGPoint(x: 0.553, y: 0.553),
+        ]
+        let pinched4 = [
+            CGPoint(x: 0.45, y: 0.45),
+            CGPoint(x: 0.55, y: 0.45),
+            CGPoint(x: 0.45, y: 0.55),
+            CGPoint(x: 0.55, y: 0.55),
+        ]
+
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.00, points: spread4), config: config, isLauncherOpen: false)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.08, points: pinched4), config: config, isLauncherOpen: false)
+
+        // Slight finger relaxation before lift keeps tracking opening with high progress and never phantom-dismisses.
+        let relaxHold = analyzer.process(frame: TouchFrame(timestamp: 1.12, points: slightlyRelaxedPinch4), config: config, isLauncherOpen: false)
+        XCTAssertNil(relaxHold.triggered)
+        XCTAssertTrue(relaxHold.shouldSuppressSystemEvent)
+
+        // Fingers lift -> commits opening without requiring re-pinch
+        let lift = analyzer.process(frame: TouchFrame(timestamp: 1.16, points: []), config: config, isLauncherOpen: false)
+        XCTAssertEqual(lift.triggered, .pinchIn4)
+
+        // Immediate opposite pinch-out after lift works cleanly (no 0.45s dead lockout)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.24, points: pinched4), config: config, isLauncherOpen: true)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.32, points: spread4), config: config, isLauncherOpen: true)
+        let quickClose = analyzer.process(frame: TouchFrame(timestamp: 1.36, points: []), config: config, isLauncherOpen: true)
+        XCTAssertEqual(quickClose.triggered, .pinchOutDismiss)
+    }
+
+    func testStaleTimestampGapResetsTrackingAndThumbAnchoredPinchSucceeds() {
+        var analyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.sensitivity = 0.55
+
+        let spread4 = [
+            CGPoint(x: 0.2, y: 0.2),
+            CGPoint(x: 0.8, y: 0.2),
+            CGPoint(x: 0.2, y: 0.8),
+            CGPoint(x: 0.8, y: 0.8),
+        ]
+        // Simulate a stale partial open frame whose lift frame was dropped
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.00, points: spread4), config: config, isLauncherOpen: false)
+        let mid = analyzer.process(
+            frame: TouchFrame(timestamp: 1.06, points: [
+                CGPoint(x: 0.236, y: 0.236),
+                CGPoint(x: 0.764, y: 0.236),
+                CGPoint(x: 0.236, y: 0.764),
+                CGPoint(x: 0.764, y: 0.764),
+            ]),
+            config: config,
+            isLauncherOpen: false
+        )
+        XCTAssertNotNil(mid.interactivePinch)
+
+        // After > 0.65s gap, stale gesture resolves cleanly without staying stuck
+        let staleFlush = analyzer.process(frame: TouchFrame(timestamp: 1.75, points: spread4), config: config, isLauncherOpen: false)
+        if case .ended(let dir, let completed, _) = staleFlush.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertTrue(completed)
+        } else {
+            XCTFail("Expected stale-gap resolution .ended phase")
+        }
+
+        // Real MacBook thumb-anchored pinch: thumb stays at bottom-left while 3 fingers sweep toward it (centroid shifts noticeably).
+        var thumbAnalyzer = TouchGestureAnalyzer()
+        let anchoredStart = [
+            CGPoint(x: 0.20, y: 0.20),
+            CGPoint(x: 0.78, y: 0.78),
+            CGPoint(x: 0.68, y: 0.84),
+            CGPoint(x: 0.85, y: 0.68),
+        ]
+        let anchoredEnd = [
+            CGPoint(x: 0.20, y: 0.20),
+            CGPoint(x: 0.36, y: 0.36),
+            CGPoint(x: 0.32, y: 0.38),
+            CGPoint(x: 0.38, y: 0.32),
+        ]
+        _ = thumbAnalyzer.process(frame: TouchFrame(timestamp: 2.00, points: anchoredStart), config: config, isLauncherOpen: false)
+        _ = thumbAnalyzer.process(frame: TouchFrame(timestamp: 2.12, points: anchoredEnd), config: config, isLauncherOpen: false)
+        let anchoredOut = thumbAnalyzer.process(frame: TouchFrame(timestamp: 2.16, points: []), config: config, isLauncherOpen: false)
+        XCTAssertEqual(anchoredOut.triggered, .pinchIn4)
+    }
+
+    func testDynamicBidirectionalPinchInThenOutWithoutLiftingCancelsAndReOpens() {
+        var analyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.sensitivity = 0.55
+
+        let spread4 = [
+            CGPoint(x: 0.20, y: 0.20),
+            CGPoint(x: 0.80, y: 0.20),
+            CGPoint(x: 0.20, y: 0.80),
+            CGPoint(x: 0.80, y: 0.80),
+        ]
+        let tightPinch4 = [
+            CGPoint(x: 0.45, y: 0.45),
+            CGPoint(x: 0.55, y: 0.45),
+            CGPoint(x: 0.45, y: 0.55),
+            CGPoint(x: 0.55, y: 0.55),
+        ]
+        let semiOpen4 = [
+            CGPoint(x: 0.34, y: 0.34),
+            CGPoint(x: 0.66, y: 0.34),
+            CGPoint(x: 0.34, y: 0.66),
+            CGPoint(x: 0.66, y: 0.66),
+        ]
+
+        // 1. Pinch in all the way past 1.0, then without lifting spread back out -> progress drops < 0.2 and lift cancels
+        _ = analyzer.process(frame: TouchFrame(timestamp: 1.00, points: spread4), config: config, isLauncherOpen: false)
+        let overshot = analyzer.process(frame: TouchFrame(timestamp: 1.12, points: tightPinch4), config: config, isLauncherOpen: false)
+        if case .changed(let dir, let p, _) = overshot.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertEqual(p, 1.0, accuracy: 0.001)
+        } else {
+            XCTFail("Expected .changed opening at 1.0")
+        }
+        XCTAssertNil(overshot.triggered)
+
+        // Reverse in the same gesture without lifting
+        let reversedOut = analyzer.process(frame: TouchFrame(timestamp: 1.24, points: spread4), config: config, isLauncherOpen: false)
+        if case .changed(let dir, let p, _) = reversedOut.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertLessThan(p, 0.20)
+        } else {
+            XCTFail("Expected reversed .changed opening progress < 0.2")
+        }
+        let cancelledLift = analyzer.process(frame: TouchFrame(timestamp: 1.28, points: []), config: config, isLauncherOpen: false)
+        if case .ended(let dir, let completed, _) = cancelledLift.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertFalse(completed)
+        } else {
+            XCTFail("Expected cancelled .ended opening")
+        }
+        XCTAssertNil(cancelledLift.triggered)
+
+        // 2. Pinch in -> out to 0 -> pinch back in to 1.0 in the same gesture -> lift commits
+        _ = analyzer.process(frame: TouchFrame(timestamp: 2.00, points: spread4), config: config, isLauncherOpen: false)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 2.08, points: tightPinch4), config: config, isLauncherOpen: false)
+        let backToZero = analyzer.process(frame: TouchFrame(timestamp: 2.16, points: spread4), config: config, isLauncherOpen: false)
+        if case .changed(_, let pZero, _) = backToZero.interactivePinch {
+            XCTAssertEqual(pZero, 0.0, accuracy: 0.01)
+        }
+        let rePinchedIn = analyzer.process(frame: TouchFrame(timestamp: 2.24, points: tightPinch4), config: config, isLauncherOpen: false)
+        if case .changed(let dir, let pFull, _) = rePinchedIn.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertEqual(pFull, 1.0, accuracy: 0.001)
+        } else {
+            XCTFail("Expected re-pinch in to reach 1.0")
+        }
+        let committedLift = analyzer.process(frame: TouchFrame(timestamp: 2.28, points: []), config: config, isLauncherOpen: false)
+        if case .ended(let dir, let completed, _) = committedLift.interactivePinch {
+            XCTAssertEqual(dir, .opening)
+            XCTAssertTrue(completed)
+        } else {
+            XCTFail("Expected committed .ended opening")
+        }
+        XCTAssertEqual(committedLift.triggered, .pinchIn4)
+
+        // 3. When open: pinch out to dismiss, then without lifting pinch back in -> stays open
+        _ = analyzer.process(frame: TouchFrame(timestamp: 3.00, points: tightPinch4), config: config, isLauncherOpen: true)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 3.08, points: semiOpen4), config: config, isLauncherOpen: true)
+        let closeOutFull = analyzer.process(frame: TouchFrame(timestamp: 3.16, points: spread4), config: config, isLauncherOpen: true)
+        if case .changed(let dir, let pClose, _) = closeOutFull.interactivePinch {
+            XCTAssertEqual(dir, .closing)
+            XCTAssertEqual(pClose, 1.0, accuracy: 0.001)
+        } else {
+            XCTFail("Expected .changed closing at 1.0")
+        }
+        let pulledBackIn = analyzer.process(frame: TouchFrame(timestamp: 3.24, points: tightPinch4), config: config, isLauncherOpen: true)
+        if case .changed(let dir, let pReopen, _) = pulledBackIn.interactivePinch {
+            XCTAssertEqual(dir, .closing)
+            XCTAssertEqual(pReopen, 0.0, accuracy: 0.01)
+        } else {
+            XCTFail("Expected reversed .changed closing near 0.0")
+        }
+        let stayOpenLift = analyzer.process(frame: TouchFrame(timestamp: 3.28, points: []), config: config, isLauncherOpen: true)
+        if case .ended(let dir, let completed, _) = stayOpenLift.interactivePinch {
+            XCTAssertEqual(dir, .closing)
+            XCTAssertFalse(completed)
+        } else {
+            XCTFail("Expected cancelled .ended closing so launcher stays open")
+        }
+        XCTAssertNil(stayOpenLift.triggered)
+    }
+
+    func testSeparateFourAndFiveFingerPinchOutTogglesAndMigration() throws {
+        let pinched4 = [
+            CGPoint(x: 0.45, y: 0.45),
+            CGPoint(x: 0.55, y: 0.45),
+            CGPoint(x: 0.45, y: 0.55),
+            CGPoint(x: 0.55, y: 0.55),
+        ]
+        let spread4 = [
+            CGPoint(x: 0.20, y: 0.20),
+            CGPoint(x: 0.80, y: 0.20),
+            CGPoint(x: 0.20, y: 0.80),
+            CGPoint(x: 0.80, y: 0.80),
+        ]
+        let pinched5 = pinched4 + [CGPoint(x: 0.50, y: 0.52)]
+        let spread5 = spread4 + [CGPoint(x: 0.50, y: 0.90)]
+
+        // Only 4-finger pinch out enabled -> 4-finger dismisses, 5-finger does not
+        var fourOnlyConfig = GestureConfiguration()
+        fourOnlyConfig.globalTrackpadGesturesEnabled = true
+        fourOnlyConfig.enabledGestures = [.pinchIn4, .pinchOutDismiss]
+
+        var analyzer4 = TouchGestureAnalyzer()
+        _ = analyzer4.process(frame: TouchFrame(timestamp: 1.0, points: pinched4), config: fourOnlyConfig, isLauncherOpen: true)
+        _ = analyzer4.process(frame: TouchFrame(timestamp: 1.1, points: spread4), config: fourOnlyConfig, isLauncherOpen: true)
+        let close4 = analyzer4.process(frame: TouchFrame(timestamp: 1.15, points: []), config: fourOnlyConfig, isLauncherOpen: true)
+        XCTAssertEqual(close4.triggered, .pinchOutDismiss)
+
+        _ = analyzer4.process(frame: TouchFrame(timestamp: 2.0, points: pinched5), config: fourOnlyConfig, isLauncherOpen: true)
+        _ = analyzer4.process(frame: TouchFrame(timestamp: 2.1, points: spread5), config: fourOnlyConfig, isLauncherOpen: true)
+        let ignored5 = analyzer4.process(frame: TouchFrame(timestamp: 2.15, points: []), config: fourOnlyConfig, isLauncherOpen: true)
+        XCTAssertNil(ignored5.triggered)
+
+        // Only 5-finger pinch out enabled -> 5-finger dismisses, 4-finger does not
+        var fiveOnlyConfig = GestureConfiguration()
+        fiveOnlyConfig.globalTrackpadGesturesEnabled = true
+        fiveOnlyConfig.enabledGestures = [.pinchIn5, .pinchOut5Dismiss]
+
+        var analyzer5 = TouchGestureAnalyzer()
+        _ = analyzer5.process(frame: TouchFrame(timestamp: 3.0, points: pinched5), config: fiveOnlyConfig, isLauncherOpen: true)
+        _ = analyzer5.process(frame: TouchFrame(timestamp: 3.1, points: spread5), config: fiveOnlyConfig, isLauncherOpen: true)
+        let close5 = analyzer5.process(frame: TouchFrame(timestamp: 3.15, points: []), config: fiveOnlyConfig, isLauncherOpen: true)
+        XCTAssertEqual(close5.triggered, .pinchOut5Dismiss)
+
+        _ = analyzer5.process(frame: TouchFrame(timestamp: 4.0, points: pinched4), config: fiveOnlyConfig, isLauncherOpen: true)
+        _ = analyzer5.process(frame: TouchFrame(timestamp: 4.1, points: spread4), config: fiveOnlyConfig, isLauncherOpen: true)
+        let ignored4 = analyzer5.process(frame: TouchFrame(timestamp: 4.15, points: []), config: fiveOnlyConfig, isLauncherOpen: true)
+        XCTAssertNil(ignored4.triggered)
+
+        // Legacy JSON migration adds .pinchOut5Dismiss once, while migrated JSON preserves explicit opt-out
+        let legacyJSON = #"{"globalTrackpadGesturesEnabled":true,"enabledGestures":["pinchIn4","pinchOutDismiss"]}"#.data(using: .utf8)!
+        let migratedLegacy = try JSONDecoder().decode(GestureConfiguration.self, from: legacyJSON)
+        XCTAssertTrue(migratedLegacy.enabledGestures.contains(.pinchOut5Dismiss))
+        XCTAssertTrue(migratedLegacy.pinchOutSplitMigrated)
+
+        let explicitOffJSON = #"{"globalTrackpadGesturesEnabled":true,"enabledGestures":["pinchIn4","pinchOutDismiss"],"pinchOutSplitMigrated":true}"#.data(using: .utf8)!
+        let preservedOff = try JSONDecoder().decode(GestureConfiguration.self, from: explicitOffJSON)
+        XCTAssertFalse(preservedOff.enabledGestures.contains(.pinchOut5Dismiss))
     }
 }

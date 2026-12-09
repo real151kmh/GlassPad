@@ -9,7 +9,7 @@ struct GesturesSettingsTab: View {
 
     private var gestures: GestureConfiguration { store.preferences.gestures }
     private var monitoringEnabled: Bool {
-        gestures.globalTrackpadGesturesEnabled || gestures.useHardwareLaunchpadKey
+        gestures.globalTrackpadGesturesEnabled
     }
 
     var body: some View {
@@ -45,7 +45,7 @@ struct GesturesSettingsTab: View {
                                 set: { val in store.updatePreferences { $0.gestures.overrideSystemGestures = val } }
                             )
                         )
-                        Text("Blocks matching built-in 3/4/5-finger gestures and F4 before macOS handles them (uses \(GestureEngine.accessibilityPermissionTitle())).")
+                        Text("Blocks matching gestures and stray background scrolling while pinching (uses \(GestureEngine.accessibilityPermissionTitle())). Note: macOS's built-in Show Desktop gesture must also be turned off below.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -143,14 +143,6 @@ struct GesturesSettingsTab: View {
                         .disabled(!store.preferences.hotKeyEnabled)
                     }
                 }
-
-                Toggle(
-                    "Capture physical F4 / Launchpad key",
-                    isOn: Binding(
-                        get: { gestures.useHardwareLaunchpadKey },
-                        set: { val in store.updatePreferences { $0.gestures.useHardwareLaunchpadKey = val } }
-                    )
-                )
             }
 
             Section("Hot Corners") {
@@ -315,6 +307,9 @@ struct GesturePermissionsCard: View {
                             Text(GestureEngine.accessibilityPermissionSubtitle())
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            Text("Already toggled on? Locally signed updates require selecting \(Bundle.main.bundleURL.lastPathComponent) in System Settings, clicking (−) to remove the old entry, then (+) to re-add it.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer()
                         Button("Allow…") {
@@ -353,7 +348,7 @@ struct GesturePermissionsCard: View {
 
                 HStack(spacing: 8) {
                     if !compact {
-                        Button("Reveal GlassPad.app") {
+                        Button("Reveal \(Bundle.main.bundleURL.lastPathComponent)") {
                             gestureEngine.revealAppInFinder()
                         }
                         .controlSize(.small)
@@ -364,8 +359,8 @@ struct GesturePermissionsCard: View {
                     }
                     .controlSize(.small)
 
-                    if gestureEngine.hasRequestedPermissionThisSession && !gestureEngine.isGestureAccessReady {
-                        Button("Relaunch GlassPad") {
+                    if !gestureEngine.isGestureAccessReady {
+                        Button("Relaunch") {
                             gestureEngine.relaunchApp()
                         }
                         .controlSize(.small)
@@ -404,7 +399,7 @@ struct GestureConflictsSection: View {
                 .foregroundStyle(.green)
                 .font(.callout)
             } else {
-                Text("Disable matching macOS shortcuts so WindowServer doesn't open macOS's overlay alongside GlassPad.")
+                Text("Disable matching macOS shortcuts so macOS doesn't open its built-in overlay alongside GlassPad.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -474,8 +469,6 @@ struct GestureConflictsSection: View {
 
     private func openButtonTitle(for destination: SystemSettingsDestination) -> String {
         switch destination {
-        case .keyboardShortcuts:
-            return "Open Keyboard…"
         case .accessibility, .inputMonitoring:
             return "Open Privacy…"
         case .trackpadMoreGestures, .trackpadPointClick:
