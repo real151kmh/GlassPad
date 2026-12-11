@@ -21,6 +21,7 @@
 		8A8644C9277B8B5EDC272CF1 /* AppLauncherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD54038C1DB803B47D7B245; };
 		D39A2516C0B595EA7C9CA2F1 /* AppUninstallerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CE8C6B99F40FF733F458D15; };
 		FA5F8BD0FD75E92F650683D4 /* BackdropImageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD251153AB76CB5B2864169; };
+		DEF28A05CFB9940295C739A4 /* ContactAreaProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55A8C59568640506038F83F4; };
 		4642BC44F03962DCD2EBB6F6 /* DockShortcutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5C8D78268C12B407F19371; };
 		15CF4CD0C0DB3E7EA0F76EB8 /* FileSystemMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81104FAD6423CBC7F4FC391; };
 		9DA5D4DC3A3BCEF9C99AE68E /* FuzzySearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90388665B33880408CBC0485; };
@@ -31,6 +32,7 @@
 		242122E0057A71B5B2A97FE6 /* LaunchpadImporterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C30670F6DC4AD95B5AB281; };
 		709399A1C5B84B9017941D11 /* LoginItemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE76FAFB1F840C878E27FE40; };
 		38333B48D226315336194F29 /* MemoryDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F6F151E4528C4D0C91DED7; };
+		B162FE4A60107DAFD7BE1FB6 /* PalmClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9993427861D19B293D68CEE7; };
 		7844AEBC6E2F36566B7D4772 /* PersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FE960109975AF27F7B07DB; };
 		32B55E4DB7999008B692EA68 /* PowerStateMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EF8A55FBF770246AF512B39; };
 		A3C4EE13BB24E0E085716D35 /* RunningAppsMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F94E9648A0A3D142559336; };
@@ -151,6 +153,7 @@
 		7BD54038C1DB803B47D7B245 /* AppLauncherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppLauncherService.swift; path = AppLauncherService.swift; sourceTree = "<group>"; };
 		1CE8C6B99F40FF733F458D15 /* AppUninstallerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppUninstallerService.swift; path = AppUninstallerService.swift; sourceTree = "<group>"; };
 		9FD251153AB76CB5B2864169 /* BackdropImageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackdropImageService.swift; path = BackdropImageService.swift; sourceTree = "<group>"; };
+		55A8C59568640506038F83F4 /* ContactAreaProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ContactAreaProvider.swift; path = ContactAreaProvider.swift; sourceTree = "<group>"; };
 		7D5C8D78268C12B407F19371 /* DockShortcutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DockShortcutManager.swift; path = DockShortcutManager.swift; sourceTree = "<group>"; };
 		A81104FAD6423CBC7F4FC391 /* FileSystemMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FileSystemMonitor.swift; path = FileSystemMonitor.swift; sourceTree = "<group>"; };
 		90388665B33880408CBC0485 /* FuzzySearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FuzzySearchEngine.swift; path = FuzzySearchEngine.swift; sourceTree = "<group>"; };
@@ -161,6 +164,7 @@
 		C6C30670F6DC4AD95B5AB281 /* LaunchpadImporterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LaunchpadImporterService.swift; path = LaunchpadImporterService.swift; sourceTree = "<group>"; };
 		AE76FAFB1F840C878E27FE40 /* LoginItemManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LoginItemManager.swift; path = LoginItemManager.swift; sourceTree = "<group>"; };
 		D3F6F151E4528C4D0C91DED7 /* MemoryDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MemoryDiagnostics.swift; path = MemoryDiagnostics.swift; sourceTree = "<group>"; };
+		9993427861D19B293D68CEE7 /* PalmClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PalmClassifier.swift; path = PalmClassifier.swift; sourceTree = "<group>"; };
 		D1FE960109975AF27F7B07DB /* PersistenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PersistenceService.swift; path = PersistenceService.swift; sourceTree = "<group>"; };
 		3EF8A55FBF770246AF512B39 /* PowerStateMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PowerStateMonitor.swift; path = PowerStateMonitor.swift; sourceTree = "<group>"; };
 		97F94E9648A0A3D142559336 /* RunningAppsMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RunningAppsMonitor.swift; path = RunningAppsMonitor.swift; sourceTree = "<group>"; };
@@ -402,6 +406,7 @@
 				7BD54038C1DB803B47D7B245 /* AppLauncherService.swift */,
 				1CE8C6B99F40FF733F458D15 /* AppUninstallerService.swift */,
 				9FD251153AB76CB5B2864169 /* BackdropImageService.swift */,
+				55A8C59568640506038F83F4 /* ContactAreaProvider.swift */,
 				7D5C8D78268C12B407F19371 /* DockShortcutManager.swift */,
 				A81104FAD6423CBC7F4FC391 /* FileSystemMonitor.swift */,
 				90388665B33880408CBC0485 /* FuzzySearchEngine.swift */,
@@ -412,6 +417,7 @@
 				C6C30670F6DC4AD95B5AB281 /* LaunchpadImporterService.swift */,
 				AE76FAFB1F840C878E27FE40 /* LoginItemManager.swift */,
 				D3F6F151E4528C4D0C91DED7 /* MemoryDiagnostics.swift */,
+				9993427861D19B293D68CEE7 /* PalmClassifier.swift */,
 				D1FE960109975AF27F7B07DB /* PersistenceService.swift */,
 				3EF8A55FBF770246AF512B39 /* PowerStateMonitor.swift */,
 				97F94E9648A0A3D142559336 /* RunningAppsMonitor.swift */,
@@ -638,6 +644,7 @@
 				8A8644C9277B8B5EDC272CF1 /* AppLauncherService.swift in Sources */,
 				D39A2516C0B595EA7C9CA2F1 /* AppUninstallerService.swift in Sources */,
 				FA5F8BD0FD75E92F650683D4 /* BackdropImageService.swift in Sources */,
+				DEF28A05CFB9940295C739A4 /* ContactAreaProvider.swift in Sources */,
 				4642BC44F03962DCD2EBB6F6 /* DockShortcutManager.swift in Sources */,
 				15CF4CD0C0DB3E7EA0F76EB8 /* FileSystemMonitor.swift in Sources */,
 				9DA5D4DC3A3BCEF9C99AE68E /* FuzzySearchEngine.swift in Sources */,
@@ -648,6 +655,7 @@
 				242122E0057A71B5B2A97FE6 /* LaunchpadImporterService.swift in Sources */,
 				709399A1C5B84B9017941D11 /* LoginItemManager.swift in Sources */,
 				38333B48D226315336194F29 /* MemoryDiagnostics.swift in Sources */,
+				B162FE4A60107DAFD7BE1FB6 /* PalmClassifier.swift in Sources */,
 				7844AEBC6E2F36566B7D4772 /* PersistenceService.swift in Sources */,
 				32B55E4DB7999008B692EA68 /* PowerStateMonitor.swift in Sources */,
 				A3C4EE13BB24E0E085716D35 /* RunningAppsMonitor.swift in Sources */,
@@ -871,7 +879,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GlassPad/Resources/Info.plist;
@@ -879,7 +887,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				OTHER_LDFLAGS = (
 					"-lsqlite3",
 				);
@@ -899,7 +907,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GlassPad/Resources/Info.plist;
@@ -907,7 +915,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				OTHER_LDFLAGS = (
 					"-lsqlite3",
 				);
@@ -927,11 +935,11 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GlassPadShortcut/Info.plist;
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad.Launcher;
 				PRODUCT_NAME = "GlassPad Launcher";
 				SKIP_INSTALL = YES;
@@ -948,11 +956,11 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				DEVELOPMENT_LANGUAGE = en;
 				ENABLE_HARDENED_RUNTIME = YES;
 				INFOPLIST_FILE = GlassPadShortcut/Info.plist;
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPad.Launcher;
 				PRODUCT_NAME = "GlassPad Launcher";
 				SKIP_INSTALL = YES;
@@ -966,14 +974,14 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPadTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPad";
@@ -987,14 +995,14 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 20;
+				CURRENT_PROJECT_VERSION = 21;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.4;
+				MARKETING_VERSION = 1.3.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.151kmh.GlassPadTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GlassPad.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassPad";

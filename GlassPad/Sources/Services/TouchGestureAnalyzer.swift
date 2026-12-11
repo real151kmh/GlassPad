@@ -5,6 +5,20 @@ import Foundation
 struct TouchFrame: Equatable, Sendable {
     let timestamp: TimeInterval
     let points: [CGPoint]
+    /// Per-touch identity, position and optional contact geometry. Empty when only raw points are known.
+    let contacts: [TouchContact]
+
+    init(timestamp: TimeInterval, points: [CGPoint], contacts: [TouchContact] = []) {
+        self.timestamp = timestamp
+        self.points = points
+        self.contacts = contacts
+    }
+
+    init(timestamp: TimeInterval, contacts: [TouchContact]) {
+        self.timestamp = timestamp
+        self.points = contacts.map(\.position)
+        self.contacts = contacts
+    }
 }
 
 /// Direction of an interactive finger-tracked pinch gesture.
@@ -57,6 +71,7 @@ struct TouchGestureAnalyzer: Sendable {
     private var lastTriggerDirection: InteractivePinchDirection? = nil
     private var lastThreeFingerTapEndTime: TimeInterval = -10
     private var threeFingerTapCount: Int = 0
+    private var palmClassifier = PalmClassifier()
 
     var hasActiveInteractivePinch: Bool {
         if case .tracking(_, _, _, _, _, _, _, _, _, .some, _, _, _) = state {
@@ -67,6 +82,7 @@ struct TouchGestureAnalyzer: Sendable {
 
     mutating func reset() {
         state = .idle
+        palmClassifier.reset()
     }
 
     /// Processes a multi-touch frame against the user's `GestureConfiguration`.
@@ -76,7 +92,12 @@ struct TouchGestureAnalyzer: Sendable {
         isLauncherOpen: Bool,
         isRecentlyScrolling: Bool = false
     ) -> GestureAnalysisOutput {
-        let points = Self.filterPalmPoints(frame.points)
+        let points: [CGPoint]
+        if frame.contacts.isEmpty {
+            points = Self.filterPalmPoints(frame.points)
+        } else {
+            points = palmClassifier.accept(frame.contacts, timestamp: frame.timestamp).map(\.position)
+        }
         let count = points.count
 
         // Guard against stale states when macOS drops the finger-lift frame.

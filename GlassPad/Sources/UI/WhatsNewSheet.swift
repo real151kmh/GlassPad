@@ -28,12 +28,24 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.4 Highlights"
+        case highlights = "1.3.5 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.5",
+            build: 21,
+            title: "Palm vs. Finger Detection by Contact Area, Shape & Intent",
+            channel: .stable,
+            summary: "Palm rejection now judges each touch by how much surface it covers, its shape, and whether it behaves like part of the gesture, instead of position alone.",
+            changes: [
+                "Added `PalmClassifier`, which scores every contact on surface area, elongation, landing time, stillness while other fingers move, and edge isolation relative to a learned fingertip baseline, and keeps a palm verdict for the life of that touch.",
+                "Added `ContactAreaProvider`, which reads per-finger contact size from the trackpad hardware and validates every frame. If the data is missing or does not line up with the touch positions, GlassPad falls back to timing and position rules.",
+                "Pinch gestures now start only when the accepted fingers form a plausible hand cluster."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.4",
             build: 20,
@@ -307,8 +319,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.4"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "20"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.5"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

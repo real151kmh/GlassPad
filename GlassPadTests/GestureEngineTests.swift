@@ -887,4 +887,82 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertNotNil(v2.interactivePinch)
         XCTAssertEqual(v3.triggered, .pinchIn3)
     }
+
+    func testPalmClassifierUsesAreaShapeIntentAndStickiness() {
+        func finger(_ id: Int, _ x: CGFloat, _ y: CGFloat) -> TouchContact {
+            TouchContact(id: id, position: CGPoint(x: x, y: y), area: 1.0, major: 1.0, minor: 0.9)
+        }
+        let hand = [finger(1, 0.40, 0.50), finger(2, 0.50, 0.52), finger(3, 0.60, 0.50)]
+
+        // Surface area: an oversized contact inside the finger cluster is still rejected.
+        var area = PalmClassifier()
+        let bigPalm = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.40), area: 4.5, major: 1.1, minor: 1.0)
+        let accepted = area.accept(hand + [bigPalm], timestamp: 1.0)
+        XCTAssertEqual(accepted.map(\.id).sorted(), [1, 2, 3])
+
+        // Shape: strongly elongated contact is rejected even with normal area.
+        var shape = PalmClassifier()
+        let elongated = TouchContact(id: 8, position: CGPoint(x: 0.50, y: 0.40), area: 1.2, major: 3.2, minor: 1.0)
+        XCTAssertFalse(shape.accept(hand + [elongated], timestamp: 1.0).contains { $0.id == 8 })
+
+        // Intent: a stationary contact resting long before the fingers arrive is a palm.
+        var intent = PalmClassifier()
+        let resting = TouchContact(id: 7, position: CGPoint(x: 0.30, y: 0.30), area: 1.0, major: 1.0, minor: 0.9)
+        _ = intent.accept([resting], timestamp: 0.80)
+        _ = intent.accept([resting], timestamp: 1.00)
+        let landing = [resting, finger(11, 0.5, 0.6), finger(12, 0.6, 0.6), finger(13, 0.7, 0.6)]
+        let withLanding = intent.accept(landing, timestamp: 1.30)
+        XCTAssertFalse(withLanding.contains { $0.id == 7 })
+        XCTAssertEqual(withLanding.count, 3)
+
+        // Stickiness: once judged a palm, it stays rejected even after it moves and shrinks.
+        var sticky = PalmClassifier()
+        _ = sticky.accept(hand + [bigPalm], timestamp: 1.0)
+        let movedPalm = TouchContact(id: 9, position: CGPoint(x: 0.52, y: 0.43), area: 1.0, major: 1.0, minor: 0.9)
+        XCTAssertFalse(sticky.accept(hand + [movedPalm], timestamp: 1.1).contains { $0.id == 9 })
+
+        // No geometry available: three plain fingers are always accepted.
+        var plain = PalmClassifier()
+        let bare = hand.map { TouchContact(id: $0.id, position: $0.position) }
+        XCTAssertEqual(plain.accept(bare, timestamp: 1.0).count, 3)
+
+        // The analyzer treats a big-area contact as a palm instead of a 4th finger.
+        var analyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.enabledGestures = [.pinchIn3]
+        let spread = [finger(1, 0.25, 0.30), finger(2, 0.75, 0.30), finger(3, 0.50, 0.78)]
+        let pinched = [finger(1, 0.45, 0.44), finger(2, 0.55, 0.44), finger(3, 0.50, 0.52)]
+        let palmStart = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.20), area: 5.0, major: 2.0, minor: 1.5)
+        _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, contacts: spread + [palmStart]), config: config, isLauncherOpen: false)
+        let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, contacts: pinched + [palmStart]), config: config, isLauncherOpen: false)
+        let end = analyzer.process(frame: TouchFrame(timestamp: 5.15, contacts: []), config: config, isLauncherOpen: false)
+        XCTAssertNotNil(mid.interactivePinch)
+        XCTAssertEqual(end.triggered, .pinchIn3)
+    }
+
+    func testContactAreaMatcherDetectsOrientationAndRejectsBadMatches() {
+        let items: [(id: Int, point: CGPoint)] = [
+            (1, CGPoint(x: 0.30, y: 0.70)),
+            (2, CGPoint(x: 0.60, y: 0.75)),
+            (3, CGPoint(x: 0.50, y: 0.20)),
+        ]
+        // Hardware samples with flipped Y still match and carry area.
+        let flipped = items.enumerated().map { index, item in
+            ContactSample(x: Float(item.point.x), y: Float(1 - item.point.y), size: Float(1 + index), major: 1, minor: 1)
+        }
+        let matched = ContactAreaMatcher.enrich(items: items, samples: flipped)
+        XCTAssertEqual(matched.compactMap(\.area), [1, 2, 3])
+
+        // Same orientation also matches.
+        let straight = items.enumerated().map { index, item in
+            ContactSample(x: Float(item.point.x), y: Float(item.point.y), size: Float(4 + index), major: 1, minor: 1)
+        }
+        XCTAssertEqual(ContactAreaMatcher.enrich(items: items, samples: straight).compactMap(\.area), [4, 5, 6])
+
+        // Unrelated samples yield no area, never a wrong one.
+        let unrelated = [ContactSample(x: 0.95, y: 0.95, size: 9, major: 1, minor: 1)]
+        XCTAssertTrue(ContactAreaMatcher.enrich(items: items, samples: unrelated).allSatisfy { $0.area == nil })
+        XCTAssertTrue(ContactAreaMatcher.enrich(items: items, samples: []).allSatisfy { $0.area == nil })
+    }
 }

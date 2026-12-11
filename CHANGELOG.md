@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.5`** | **21** | **Release** | Palm vs. Finger Detection by Contact Area, Shape & Intent |
 | **`1.3.4`** | **20** | **Release** | Seamless Trackpad Palm Rejection, 2-Finger Scroll Lockout & Radial Pinch Validation |
 | **`1.3.3`** | **19** | **Release** | Clear New Folder Flow, Stuck Edit Wiggle Fix, Folders Kept Across Sort Modes & Dynamic Folder Mini-Icons |
 | **`1.3.2`** | **18** | **Release** | Background Trackpad Gesture `CGEventTap` Auto-Recovery & Disabled Zombie-Tap Fix |
@@ -30,6 +31,17 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.5] — Build 21
+
+Palm rejection now distinguishes palms from fingertips by contact surface, shape and intent.
+
+### Improved
+- **`PalmClassifier`:** Scores each touch on contact area, elongation, landing time, stillness while other fingers move, and edge isolation against a learned fingertip baseline. A palm verdict is sticky for the touch's lifetime.
+- **`ContactAreaProvider`:** Reads per-finger contact size from the trackpad hardware, validates every frame, matches it to touches with orientation auto-detection, and falls back to timing and position rules when data is unavailable. Disable with `defaults write com.151kmh.GlassPad glasspad.disableContactAreaSensing -bool YES`.
+- **Intent gate:** A pinch only starts when the accepted fingers form a plausible hand cluster.
 
 ---
 

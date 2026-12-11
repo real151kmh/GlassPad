@@ -215,7 +215,7 @@ final class GestureEngine {
 
         func processGestureFrame(
             timestamp: TimeInterval,
-            points: [CGPoint]
+            contacts: [TouchContact]
         ) -> (shouldSuppress: Bool, output: GestureAnalysisOutput?) {
             let now = ProcessInfo.processInfo.systemUptime
             return stateLock.withLock { state in
@@ -225,7 +225,7 @@ final class GestureEngine {
                 }
                 state.lastTouchTimestamp = timestamp
 
-                let frame = TouchFrame(timestamp: timestamp, points: points)
+                let frame = TouchFrame(timestamp: timestamp, points: contacts.map(\.position), contacts: contacts)
                 let isRecentlyScrolling = (now - state.lastActiveScrollUptime) < 0.22
                 let output = state.analyzer.process(
                     frame: frame,
@@ -849,6 +849,7 @@ final class GestureEngine {
         let needsMonitoring = newConfig.globalTrackpadGesturesEnabled
         setBackgroundActivityActive(needsMonitoring)
         if needsMonitoring {
+            ContactAreaProvider.shared.start()
             startTrackpadAndKeyMonitoring(
                 enableTrackpad: newConfig.globalTrackpadGesturesEnabled,
                 allowUnpreflightedProbe: true
@@ -864,12 +865,13 @@ final class GestureEngine {
         if !forceRecordDescription && tapAccessMode != .inactive {
             return
         }
-        let points = Self.activeTouchPoints(from: event)
-        let frame = TouchFrame(timestamp: event.timestamp, points: points)
+        let contacts = Self.activeTouchContacts(from: event)
+        let frame = TouchFrame(timestamp: event.timestamp, points: contacts.map(\.position), contacts: contacts)
         processTouchFrame(frame, forceRecordDescription: forceRecordDescription)
     }
 
     func stop() {
+        ContactAreaProvider.shared.stop()
         setBackgroundActivityActive(false)
         hotCornerDwellTask?.cancel()
         hotCornerDwellTask = nil
@@ -1024,6 +1026,14 @@ final class GestureEngine {
     }
 
     // MARK: - Touch & Launchpad Key Processing
+
+    private nonisolated static func activeTouchContacts(from event: NSEvent) -> [TouchContact] {
+        let items: [(id: Int, point: CGPoint)] = event.touches(matching: .touching, in: nil).compactMap { touch in
+            guard !touch.isResting, touch.type == .indirect else { return nil }
+            return (id: touch.identity.hash, point: touch.normalizedPosition)
+        }
+        return ContactAreaProvider.shared.enrich(items)
+    }
 
     private nonisolated static func activeTouchPoints(from event: NSEvent) -> [CGPoint] {
         event.touches(matching: .touching, in: nil).compactMap { touch in
@@ -1199,10 +1209,10 @@ final class GestureEngine {
                 case .gesture:
                     let allTouches = nsEvent.touches(matching: .any, in: nil)
                     if !allTouches.isEmpty {
-                        let activePoints = GestureEngine.activeTouchPoints(from: nsEvent)
-                        let result = box.processGestureFrame(timestamp: nsEvent.timestamp, points: activePoints)
+                        let activeContacts = GestureEngine.activeTouchContacts(from: nsEvent)
+                        let result = box.processGestureFrame(timestamp: nsEvent.timestamp, contacts: activeContacts)
                         if let output = result.output {
-                            let count = activePoints.count
+                            let count = activeContacts.count
                             if Thread.isMainThread {
                                 MainActor.assumeIsolated {
                                     box.onAnalysisOutput(output, count)
@@ -1289,8 +1299,8 @@ final class GestureEngine {
             let fallback = NSEvent.addGlobalMonitorForEvents(matching: [.gesture]) { [weak self] event in
                 let allTouches = event.touches(matching: .any, in: nil)
                 guard !allTouches.isEmpty else { return }
-                let activePoints = Self.activeTouchPoints(from: event)
-                let frame = TouchFrame(timestamp: event.timestamp, points: activePoints)
+                let contacts = Self.activeTouchContacts(from: event)
+                let frame = TouchFrame(timestamp: event.timestamp, points: contacts.map(\.position), contacts: contacts)
                 Task { @MainActor [weak self] in
                     self?.processTouchFrame(frame)
                 }
