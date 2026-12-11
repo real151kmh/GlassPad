@@ -45,7 +45,7 @@ final class GestureEngineTests: XCTestCase {
     func testSwipesTapsAndConfigurationSerialization() throws {
         var analyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
-        config.enabledGestures = [.swipeDown4, .swipeUp4, .tap4, .doubleTap3]
+        config.enabledGestures = [.swipeDown4, .swipeUp4, .tap4]
         config.enabledHotCorners = [.topLeft, .bottomRight]
         config.hotCornerDwellSeconds = 0.35
 
@@ -70,15 +70,6 @@ final class GestureEngineTests: XCTestCase {
         _ = analyzer.process(frame: TouchFrame(timestamp: 2.0, points: top4), config: config, isLauncherOpen: false)
         let tap4 = analyzer.process(frame: TouchFrame(timestamp: 2.08, points: []), config: config, isLauncherOpen: false)
         XCTAssertEqual(tap4.triggered, .tap4)
-
-        // 3-finger double tap
-        let threeFingers = Array(top4.prefix(3))
-        _ = analyzer.process(frame: TouchFrame(timestamp: 3.0, points: threeFingers), config: config, isLauncherOpen: false)
-        let firstTap = analyzer.process(frame: TouchFrame(timestamp: 3.06, points: []), config: config, isLauncherOpen: false)
-        XCTAssertNil(firstTap.triggered)
-        _ = analyzer.process(frame: TouchFrame(timestamp: 3.16, points: threeFingers), config: config, isLauncherOpen: false)
-        let secondTap = analyzer.process(frame: TouchFrame(timestamp: 3.22, points: []), config: config, isLauncherOpen: false)
-        XCTAssertEqual(secondTap.triggered, .doubleTap3)
 
         // Configuration Codable round-trip including overrideSystemGestures
         XCTAssertTrue(GestureConfiguration().overrideSystemGestures)
@@ -351,7 +342,7 @@ final class GestureEngineTests: XCTestCase {
         // All conflicting triggers produce explicit entries
         var fullConfig = GestureConfiguration()
         fullConfig.globalTrackpadGesturesEnabled = true
-        fullConfig.enabledGestures = [.pinchIn4, .pinchIn5, .pinchOutDismiss, .pinchOut5Dismiss, .swipeDown4, .swipeUp4, .doubleTap3]
+        fullConfig.enabledGestures = [.pinchIn4, .pinchIn5, .pinchOutDismiss, .pinchOut5Dismiss, .swipeDown4, .swipeUp4]
 
         let conflicts = GestureEngine.resolveSystemConflicts(for: fullConfig, snapshot: snapshot, isMacOS26OrLater: true)
         XCTAssertEqual(conflicts.map(\.id), [
@@ -359,17 +350,14 @@ final class GestureEngineTests: XCTestCase {
             "pinch-out-desktop",
             "swipe-down-expose",
             "swipe-up-mission-control",
-            "double-tap-3-lookup",
         ])
         XCTAssertEqual(conflicts[0].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[1].isEnabledInMacOS, true)
         XCTAssertEqual(conflicts[2].isEnabledInMacOS, false)
         XCTAssertEqual(conflicts[3].isEnabledInMacOS, true)
-        XCTAssertEqual(conflicts[4].isEnabledInMacOS, false)
-        XCTAssertEqual(conflicts[4].destination, .trackpadPointClick)
     }
 
-    func testThreeFingerPinchAndActionGroupingCoverage() {
+    func testThreeFingerGesturesAreIgnoredAndActionGroupingCoverage() throws {
         // Every TrackpadGestureType belongs to exactly one GestureActionGroup
         let grouped = GestureActionGroup.allCases.flatMap(\.gestures)
         XCTAssertEqual(Set(grouped), Set(TrackpadGestureType.allCases))
@@ -378,7 +366,7 @@ final class GestureEngineTests: XCTestCase {
         var analyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
-        config.enabledGestures = [.pinchIn3, .pinchOut3Dismiss]
+        config.enabledGestures = Set(TrackpadGestureType.allCases)
         config.sensitivity = 0.6
 
         let spread3 = [
@@ -386,51 +374,23 @@ final class GestureEngineTests: XCTestCase {
             CGPoint(x: 0.75, y: 0.25),
             CGPoint(x: 0.50, y: 0.78),
         ]
-        let slightlyIn3 = [
-            CGPoint(x: 0.27, y: 0.27),
-            CGPoint(x: 0.73, y: 0.27),
-            CGPoint(x: 0.50, y: 0.75),
-        ]
         let pinched3 = [
             CGPoint(x: 0.45, y: 0.44),
             CGPoint(x: 0.55, y: 0.44),
             CGPoint(x: 0.50, y: 0.55),
         ]
 
-        // 3-finger pinch-in tracks interactively and triggers .pinchIn3
+        // 3-finger pinches are ignored both when closed and when open
         _ = analyzer.process(frame: TouchFrame(timestamp: 1.00, points: spread3), config: config, isLauncherOpen: false)
-        let midOpen = analyzer.process(frame: TouchFrame(timestamp: 1.08, points: slightlyIn3), config: config, isLauncherOpen: false)
-        if case .changed(let dir, let progress, _) = midOpen.interactivePinch {
-            XCTAssertEqual(dir, .opening)
-            XCTAssertGreaterThan(progress, 0.0)
-        } else {
-            XCTFail("Expected .changed opening phase for 3-finger pinch")
-        }
-        _ = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: pinched3), config: config, isLauncherOpen: false)
-        let fullOpen = analyzer.process(frame: TouchFrame(timestamp: 1.19, points: []), config: config, isLauncherOpen: false)
-        XCTAssertEqual(fullOpen.triggered, .pinchIn3)
-        XCTAssertTrue(fullOpen.shouldSuppressSystemEvent)
+        let mid3 = analyzer.process(frame: TouchFrame(timestamp: 1.15, points: pinched3), config: config, isLauncherOpen: false)
+        let end3 = analyzer.process(frame: TouchFrame(timestamp: 1.19, points: []), config: config, isLauncherOpen: false)
+        XCTAssertNil(mid3.interactivePinch)
+        XCTAssertNil(end3.triggered)
 
-        // 3-finger pinch-out dismisses when launcher is open
-        _ = analyzer.process(frame: TouchFrame(timestamp: 2.00, points: pinched3), config: config, isLauncherOpen: true)
-        _ = analyzer.process(frame: TouchFrame(timestamp: 2.15, points: spread3), config: config, isLauncherOpen: true)
-        let fullClose = analyzer.process(frame: TouchFrame(timestamp: 2.19, points: []), config: config, isLauncherOpen: true)
-        XCTAssertEqual(fullClose.triggered, .pinchOut3Dismiss)
-        XCTAssertTrue(fullClose.shouldSuppressSystemEvent)
-
-        // Staggered 3 -> 4 finger landing with both pinchIn3 & pinchIn4 enabled resolves cleanly to .pinchIn4
-        var dualConfig = config
-        dualConfig.enabledGestures = [.pinchIn3, .pinchIn4, .pinchOutDismiss]
-        var staggered = TouchGestureAnalyzer()
-        let land4 = spread3 + [CGPoint(x: 0.80, y: 0.80)]
-        let pinched4 = pinched3 + [CGPoint(x: 0.54, y: 0.54)]
-        _ = staggered.process(frame: TouchFrame(timestamp: 3.00, points: spread3), config: dualConfig, isLauncherOpen: false)
-        let beforeGrace = staggered.process(frame: TouchFrame(timestamp: 3.02, points: slightlyIn3), config: dualConfig, isLauncherOpen: false)
-        XCTAssertNil(beforeGrace.interactivePinch)
-        _ = staggered.process(frame: TouchFrame(timestamp: 3.04, points: land4), config: dualConfig, isLauncherOpen: false)
-        _ = staggered.process(frame: TouchFrame(timestamp: 3.12, points: pinched4), config: dualConfig, isLauncherOpen: false)
-        let dualOut = staggered.process(frame: TouchFrame(timestamp: 3.16, points: []), config: dualConfig, isLauncherOpen: false)
-        XCTAssertEqual(dualOut.triggered, .pinchIn4)
+        // Legacy JSON containing removed 3-finger gesture raw values still decodes cleanly
+        let legacyJSON = #"{"globalTrackpadGesturesEnabled":true,"enabledGestures":["pinchIn3","pinchIn4","doubleTap3","pinchOut3Dismiss"]}"#.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(GestureConfiguration.self, from: legacyJSON)
+        XCTAssertEqual(decodedLegacy.enabledGestures, [.pinchIn4])
     }
 
     @MainActor
@@ -841,7 +801,7 @@ final class GestureEngineTests: XCTestCase {
         var scrollAnalyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
-        config.enabledGestures = [.pinchIn3, .pinchIn4, .pinchOutDismiss, .pinchOut3Dismiss]
+        config.enabledGestures = [.pinchIn4, .pinchOutDismiss]
 
         let scrollStart = [
             CGPoint(x: 0.45, y: 0.65),
@@ -869,23 +829,25 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertNil(k2.interactivePinch)
         XCTAssertNil(k3.triggered)
 
-        // 3. Genuine 3-finger pinch still triggers when NOT scrolling
-        var valid3Analyzer = TouchGestureAnalyzer()
-        let spread3 = [
-            CGPoint(x: 0.25, y: 0.30),
-            CGPoint(x: 0.75, y: 0.30),
-            CGPoint(x: 0.50, y: 0.78),
+        // 3. Genuine 4-finger pinch still triggers when NOT scrolling
+        var valid4Analyzer = TouchGestureAnalyzer()
+        let spread4 = [
+            CGPoint(x: 0.20, y: 0.20),
+            CGPoint(x: 0.80, y: 0.20),
+            CGPoint(x: 0.20, y: 0.80),
+            CGPoint(x: 0.80, y: 0.80),
         ]
-        let pinched3 = [
+        let pinched4 = [
             CGPoint(x: 0.45, y: 0.44),
             CGPoint(x: 0.55, y: 0.44),
-            CGPoint(x: 0.50, y: 0.52),
+            CGPoint(x: 0.45, y: 0.52),
+            CGPoint(x: 0.55, y: 0.52),
         ]
-        _ = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.0, points: spread3), config: config, isLauncherOpen: false)
-        let v2 = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.1, points: pinched3), config: config, isLauncherOpen: false)
-        let v3 = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.15, points: []), config: config, isLauncherOpen: false)
+        _ = valid4Analyzer.process(frame: TouchFrame(timestamp: 3.0, points: spread4), config: config, isLauncherOpen: false)
+        let v2 = valid4Analyzer.process(frame: TouchFrame(timestamp: 3.1, points: pinched4), config: config, isLauncherOpen: false)
+        let v3 = valid4Analyzer.process(frame: TouchFrame(timestamp: 3.15, points: []), config: config, isLauncherOpen: false)
         XCTAssertNotNil(v2.interactivePinch)
-        XCTAssertEqual(v3.triggered, .pinchIn3)
+        XCTAssertEqual(v3.triggered, .pinchIn4)
     }
 
     func testPalmClassifierUsesAreaShapeIntentAndStickiness() {
@@ -926,19 +888,19 @@ final class GestureEngineTests: XCTestCase {
         let bare = hand.map { TouchContact(id: $0.id, position: $0.position) }
         XCTAssertEqual(plain.accept(bare, timestamp: 1.0).count, 3)
 
-        // The analyzer treats a big-area contact as a palm instead of a 4th finger.
+        // The analyzer treats a big-area contact as a palm instead of a 5th finger.
         var analyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
-        config.enabledGestures = [.pinchIn3]
-        let spread = [finger(1, 0.25, 0.30), finger(2, 0.75, 0.30), finger(3, 0.50, 0.78)]
-        let pinched = [finger(1, 0.45, 0.44), finger(2, 0.55, 0.44), finger(3, 0.50, 0.52)]
-        let palmStart = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.20), area: 5.0, major: 2.0, minor: 1.5)
+        config.enabledGestures = [.pinchIn4]
+        let spread = [finger(1, 0.20, 0.20), finger(2, 0.80, 0.20), finger(3, 0.20, 0.80), finger(4, 0.80, 0.80)]
+        let pinched = [finger(1, 0.45, 0.44), finger(2, 0.55, 0.44), finger(3, 0.45, 0.52), finger(4, 0.55, 0.52)]
+        let palmStart = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.15), area: 5.0, major: 2.0, minor: 1.5)
         _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, contacts: spread + [palmStart]), config: config, isLauncherOpen: false)
         let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, contacts: pinched + [palmStart]), config: config, isLauncherOpen: false)
         let end = analyzer.process(frame: TouchFrame(timestamp: 5.15, contacts: []), config: config, isLauncherOpen: false)
         XCTAssertNotNil(mid.interactivePinch)
-        XCTAssertEqual(end.triggered, .pinchIn3)
+        XCTAssertEqual(end.triggered, .pinchIn4)
     }
 
     func testContactAreaMatcherDetectsOrientationAndRejectsBadMatches() {

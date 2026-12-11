@@ -992,34 +992,6 @@ final class GestureEngine {
                 )
             }
 
-            if config.enabledGestures.contains(.doubleTap3) {
-                conflicts.append(
-                    GestureSystemConflict(
-                        id: "double-tap-3-lookup",
-                        triggerTitle: "3-Finger Double Tap",
-                        macOSSettingName: "Look up & data detectors",
-                        settingsPath: "System Settings → Trackpad → Point & Click",
-                        instruction: "Open Trackpad → Point & Click and set 'Look up & data detectors' to 'Force Click with One Finger' or Off.",
-                        destination: .trackpadPointClick,
-                        isEnabledInMacOS: snapshot.threeFingerTapGesture.map { $0 != 0 }
-                    )
-                )
-            }
-
-            if (config.enabledGestures.contains(.pinchIn3) || config.enabledGestures.contains(.pinchOut3Dismiss)),
-               snapshot.threeFingerDragEnabled == true {
-                conflicts.append(
-                    GestureSystemConflict(
-                        id: "pinch-in-3-drag",
-                        triggerTitle: "3-Finger Pinch",
-                        macOSSettingName: "Three-finger drag",
-                        settingsPath: "System Settings → Accessibility → Pointer Control → Trackpad Options",
-                        instruction: "Three-finger drag is currently enabled and can compete with 3-finger pinch gestures.",
-                        destination: .accessibility,
-                        isEnabledInMacOS: true
-                    )
-                )
-            }
         }
 
         return conflicts

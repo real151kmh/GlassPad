@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.6`** | **22** | **Release** | Removed 3-Finger Gestures — 4 & 5-Finger Gestures Only |
 | **`1.3.5`** | **21** | **Release** | Palm vs. Finger Detection by Contact Area, Shape & Intent |
 | **`1.3.4`** | **20** | **Release** | Seamless Trackpad Palm Rejection, 2-Finger Scroll Lockout & Radial Pinch Validation |
 | **`1.3.3`** | **19** | **Release** | Clear New Folder Flow, Stuck Edit Wiggle Fix, Folders Kept Across Sort Modes & Dynamic Folder Mini-Icons |
@@ -31,6 +32,15 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.6] — Build 22
+
+Removed 3-finger gesture functionality so trackpad recognition focuses cleanly on 4- and 5-finger gestures.
+
+### Changed
+- **4 & 5-Finger Gestures Only (`TrackpadGestureType`, `TouchGestureAnalyzer`, `GestureEngine`):** Removed 3-finger pinch-in, 3-finger pinch-out, and 3-finger double-tap triggers and their conflict checks, keeping backward-compatible decoding for existing `state.json` files.
 
 ---
 

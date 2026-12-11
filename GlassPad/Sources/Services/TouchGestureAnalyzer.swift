@@ -103,12 +103,12 @@ struct TouchGestureAnalyzer: Sendable {
         // Guard against stale states when macOS drops the finger-lift frame.
         switch state {
         case .awaitingRelease(let lastTimestamp, _):
-            if count < 3 || frame.timestamp - lastTimestamp > 0.18 {
-                if count < 3 {
+            if count < 4 || frame.timestamp - lastTimestamp > 0.18 {
+                if count < 4 {
                     lastTriggerTime = frame.timestamp
                 }
                 state = .idle
-                if count < 3 {
+                if count < 4 {
                     return GestureAnalysisOutput()
                 }
             } else {
@@ -133,7 +133,7 @@ struct TouchGestureAnalyzer: Sendable {
             break
         }
 
-        guard count >= 3 else {
+        guard count >= 4 else {
             if case .tracking(
                 let fingerCount,
                 let startTime,
@@ -327,11 +327,6 @@ struct TouchGestureAnalyzer: Sendable {
                         activeDirection = .opening
                         activeCandidate = candidate
                         effectiveMinFingers = 4
-                    } else if config.enabledGestures.contains(.pinchIn3), count == 4 {
-                        // Allow 3-finger pinch-in users whose 4th thumb briefly touches.
-                        activeDirection = .opening
-                        activeCandidate = .pinchIn3
-                        effectiveMinFingers = 4
                     }
                 } else if isLauncherOpen,
                           logRatio >= 0.032,
@@ -341,10 +336,6 @@ struct TouchGestureAnalyzer: Sendable {
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .closing
                         activeCandidate = candidate
-                        effectiveMinFingers = 4
-                    } else if config.enabledGestures.contains(.pinchOut3Dismiss), count == 4 {
-                        activeDirection = .closing
-                        activeCandidate = .pinchOut3Dismiss
                         effectiveMinFingers = 4
                     }
                 }
@@ -363,29 +354,6 @@ struct TouchGestureAnalyzer: Sendable {
                             )
                         }
                     }
-                }
-            } else if activeDirection == nil, count == 3, effectiveMaxFingers == 3, !isRecentlyScrolling, !blocksScrollWithPalm {
-                let elapsed = frame.timestamp - startTime
-                let has4Or5Open = config.enabledGestures.contains(.pinchIn4) || config.enabledGestures.contains(.pinchIn5)
-                let has4Or5Close = config.enabledGestures.contains(.pinchOutDismiss) || config.enabledGestures.contains(.pinchOut5Dismiss)
-                if !isLauncherOpen,
-                   config.enabledGestures.contains(.pinchIn3),
-                   logRatio <= -0.048,
-                   isPinchDominant,
-                   Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: true),
-                   (!has4Or5Open || elapsed >= 0.06) {
-                    activeDirection = .opening
-                    activeCandidate = .pinchIn3
-                    effectiveMinFingers = 3
-                } else if isLauncherOpen,
-                          config.enabledGestures.contains(.pinchOut3Dismiss),
-                          logRatio >= 0.048,
-                          isPinchDominant,
-                          Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: false),
-                          (!has4Or5Close || elapsed >= 0.06) {
-                    activeDirection = .closing
-                    activeCandidate = .pinchOut3Dismiss
-                    effectiveMinFingers = 3
                 }
             }
 
@@ -513,22 +481,10 @@ struct TouchGestureAnalyzer: Sendable {
             return GestureAnalysisOutput(pinchProgress: nil, interactivePinch: nil, triggered: .tap4, shouldSuppressSystemEvent: true)
         }
 
-        if fingerCount == 3 && config.enabledGestures.contains(.doubleTap3) {
-            if timestamp - lastThreeFingerTapEndTime < 0.38 && threeFingerTapCount == 1 {
-                threeFingerTapCount = 0
-                lastThreeFingerTapEndTime = -10
-                lastTriggerTime = timestamp
-                return GestureAnalysisOutput(pinchProgress: nil, interactivePinch: nil, triggered: .doubleTap3, shouldSuppressSystemEvent: false)
-            } else {
-                threeFingerTapCount = 1
-                lastThreeFingerTapEndTime = timestamp
-            }
-        }
-
         return GestureAnalysisOutput()
     }
 
-    /// Conservatively suppresses macOS system gestures only for 3/4/5-finger motions matching GlassPad's active state and enabled triggers.
+    /// Conservatively suppresses macOS system gestures only for 4/5-finger motions matching GlassPad's active state and enabled triggers.
     static func shouldSuppress(
         count: Int,
         isLauncherOpen: Bool,
@@ -538,20 +494,6 @@ struct TouchGestureAnalyzer: Sendable {
         dy: CGFloat,
         config: GestureConfiguration
     ) -> Bool {
-        if count == 3 {
-            guard abs(spreadRatio) > 0.015,
-                  abs(spreadDelta) >= hypot(dx, dy) * 0.65 else {
-                return false
-            }
-            if spreadRatio < -0.015 {
-                return !isLauncherOpen && config.enabledGestures.contains(.pinchIn3)
-            }
-            if spreadRatio > 0.015 {
-                return isLauncherOpen && config.enabledGestures.contains(.pinchOut3Dismiss)
-            }
-            return false
-        }
-
         guard count >= 4 else { return false }
 
         // Never block 4-finger horizontal Space switching when horizontal translation dominates.

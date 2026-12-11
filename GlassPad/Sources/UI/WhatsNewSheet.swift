@@ -28,12 +28,23 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.5 Highlights"
+        case highlights = "1.3.6 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.6",
+            build: 22,
+            title: "4 & 5-Finger Gestures Only (Removed 3-Finger Gestures)",
+            channel: .stable,
+            summary: "Removed 3-finger gesture triggers so trackpad recognition focuses cleanly on reliable 4- and 5-finger pinches, swipes, and taps.",
+            changes: [
+                "Removed 3-finger pinch-in, 3-finger pinch-out, and 3-finger double-tap triggers from `TrackpadGestureType`, `TouchGestureAnalyzer`, and Settings.",
+                "Kept backward-compatible JSON decoding in `GestureConfiguration` so existing preferences with 3-finger entries migrate cleanly."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.5",
             build: 21,
@@ -319,8 +330,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.5"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "21"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.6"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "22"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
