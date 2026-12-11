@@ -885,16 +885,17 @@ final class GestureEngineTests: XCTestCase {
         let bare = hand.map { TouchContact(id: $0.id, position: $0.position) }
         XCTAssertEqual(plain.accept(bare, timestamp: 1.0).count, 3)
 
-        // The analyzer treats a big-area contact as a palm instead of a 5th finger.
+        // The analyzer accepts a 4-finger pinch even when one touch (e.g. a thumb) has a larger contact area.
         var analyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
         config.enabledGestures = [.pinchIn4]
-        let spread = [finger(1, 0.20, 0.20), finger(2, 0.80, 0.20), finger(3, 0.20, 0.80), finger(4, 0.80, 0.80)]
-        let pinched = [finger(1, 0.45, 0.44), finger(2, 0.55, 0.44), finger(3, 0.45, 0.52), finger(4, 0.55, 0.52)]
-        let palmStart = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.15), area: 5.0, major: 2.0, minor: 1.5)
-        _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, contacts: spread + [palmStart]), config: config, isLauncherOpen: false)
-        let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, contacts: pinched + [palmStart]), config: config, isLauncherOpen: false)
+        let thumbSpread = TouchContact(id: 1, position: CGPoint(x: 0.20, y: 0.20), area: 5.0, major: 2.0, minor: 1.5)
+        let thumbPinched = TouchContact(id: 1, position: CGPoint(x: 0.45, y: 0.44), area: 5.0, major: 2.0, minor: 1.5)
+        let spread = [thumbSpread, finger(2, 0.80, 0.20), finger(3, 0.20, 0.80), finger(4, 0.80, 0.80)]
+        let pinched = [thumbPinched, finger(2, 0.55, 0.44), finger(3, 0.45, 0.52), finger(4, 0.55, 0.52)]
+        _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, contacts: spread), config: config, isLauncherOpen: false)
+        let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, contacts: pinched), config: config, isLauncherOpen: false)
         let end = analyzer.process(frame: TouchFrame(timestamp: 5.15, contacts: []), config: config, isLauncherOpen: false)
         XCTAssertNotNil(mid.interactivePinch)
         XCTAssertEqual(end.triggered, .pinchIn4)

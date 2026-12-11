@@ -849,7 +849,6 @@ final class GestureEngine {
         let needsMonitoring = newConfig.globalTrackpadGesturesEnabled
         setBackgroundActivityActive(needsMonitoring)
         if needsMonitoring {
-            ContactAreaProvider.shared.start()
             startTrackpadAndKeyMonitoring(
                 enableTrackpad: newConfig.globalTrackpadGesturesEnabled,
                 allowUnpreflightedProbe: true
@@ -871,7 +870,6 @@ final class GestureEngine {
     }
 
     func stop() {
-        ContactAreaProvider.shared.stop()
         setBackgroundActivityActive(false)
         hotCornerDwellTask?.cancel()
         hotCornerDwellTask = nil

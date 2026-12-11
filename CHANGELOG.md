@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.8`** | **24** | **Release** | Reliable 4 & 5-Finger Pinch Detection (Thumb-Safe Edge Palm Filter) |
 | **`1.3.7`** | **23** | **Release** | Responsive 4 & 5-Finger Gestures with Edge Palm Rejection |
 | **`1.3.6`** | **22** | **Release** | Removed 3-Finger Gestures — 4 & 5-Finger Gestures Only |
 | **`1.3.5`** | **21** | **Release** | Palm vs. Finger Detection by Contact Area, Shape & Intent |
@@ -33,6 +34,15 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.8] — Build 24
+
+Fixed 4- and 5-finger pinch reliability by removing area-based thumb misclassification.
+
+### Fixed
+- **Thumb-Safe 4/5-Finger Detection (`TouchGestureAnalyzer`, `GestureEngine`):** Stopped rejecting larger-area contacts (such as a thumb) inside the active gesture area, using clean outer-edge/heel palm filtering (`filterPalmPoints`) so 4- and 5-finger pinches register consistently.
 
 ---
 

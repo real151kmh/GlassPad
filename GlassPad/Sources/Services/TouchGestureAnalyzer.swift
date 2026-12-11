@@ -92,12 +92,7 @@ struct TouchGestureAnalyzer: Sendable {
         isLauncherOpen: Bool,
         isRecentlyScrolling: Bool = false
     ) -> GestureAnalysisOutput {
-        let points: [CGPoint]
-        if frame.contacts.isEmpty {
-            points = Self.filterPalmPoints(frame.points)
-        } else {
-            points = palmClassifier.accept(frame.contacts, timestamp: frame.timestamp).map(\.position)
-        }
+        let points = Self.filterPalmPoints(frame.points)
         let count = points.count
 
         // Guard against stale states when macOS drops the finger-lift frame.
