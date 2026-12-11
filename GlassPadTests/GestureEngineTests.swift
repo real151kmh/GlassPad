@@ -867,15 +867,12 @@ final class GestureEngineTests: XCTestCase {
         let elongated = TouchContact(id: 8, position: CGPoint(x: 0.50, y: 0.40), area: 1.2, major: 3.2, minor: 1.0)
         XCTAssertFalse(shape.accept(hand + [elongated], timestamp: 1.0).contains { $0.id == 8 })
 
-        // Intent: a stationary contact resting long before the fingers arrive is a palm.
-        var intent = PalmClassifier()
-        let resting = TouchContact(id: 7, position: CGPoint(x: 0.30, y: 0.30), area: 1.0, major: 1.0, minor: 0.9)
-        _ = intent.accept([resting], timestamp: 0.80)
-        _ = intent.accept([resting], timestamp: 1.00)
-        let landing = [resting, finger(11, 0.5, 0.6), finger(12, 0.6, 0.6), finger(13, 0.7, 0.6)]
-        let withLanding = intent.accept(landing, timestamp: 1.30)
-        XCTAssertFalse(withLanding.contains { $0.id == 7 })
-        XCTAssertEqual(withLanding.count, 3)
+        // Edge palm: an isolated contact in the bottom/side edge zone is rejected.
+        var edge = PalmClassifier()
+        let edgePalm = TouchContact(id: 7, position: CGPoint(x: 0.03, y: 0.03), area: 1.0, major: 1.0, minor: 0.9)
+        let withEdge = edge.accept(hand + [edgePalm], timestamp: 1.0)
+        XCTAssertFalse(withEdge.contains { $0.id == 7 })
+        XCTAssertEqual(withEdge.count, 3)
 
         // Stickiness: once judged a palm, it stays rejected even after it moves and shrinks.
         var sticky = PalmClassifier()

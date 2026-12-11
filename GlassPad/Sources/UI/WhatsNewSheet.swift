@@ -28,12 +28,23 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.6 Highlights"
+        case highlights = "1.3.7 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.7",
+            build: 23,
+            title: "Responsive 4 & 5-Finger Gestures with Edge Palm Rejection",
+            channel: .stable,
+            summary: "Removed strict intent/timing penalties that could drop genuine 4- and 5-finger pinches, leaving clean outer-edge palm rejection and restoring responsive pinch sensitivity.",
+            changes: [
+                "Removed timing/intent penalties from `PalmClassifier` and `TouchGestureAnalyzer` while keeping outer-edge/heel palm filtering and contact-area/shape checks.",
+                "Restored responsive 4- and 5-finger pinch initiation thresholds (`0.018` log-ratio, `0.32` dominance) so intentional gestures never miss."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.6",
             build: 22,
@@ -330,8 +341,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.6"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "22"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.7"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "23"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

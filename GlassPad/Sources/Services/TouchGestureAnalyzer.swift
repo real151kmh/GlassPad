@@ -268,30 +268,17 @@ struct TouchGestureAnalyzer: Sendable {
             let dx = centroid.x - effectiveInitialCentroid.x
             let dy = centroid.y - effectiveInitialCentroid.y
             let centroidTravel = hypot(dx, dy)
-            let requiredDominance: CGFloat = isRecentlyScrolling ? 0.55 : (count == 3 ? 0.55 : 0.40)
-            let isPinchDominant = abs(spreadDelta) >= centroidTravel * requiredDominance
-            let blocksScrollWithPalm = Self.isLikelyTwoFingerScrollWithPalm(
-                initialPoints: effectiveInitialPoints,
-                currentPoints: points
-            )
+            let isPinchDominant = abs(spreadDelta) >= centroidTravel * 0.32
 
-            let suppressFrame: Bool = {
-                if isRecentlyScrolling && count == 3 && prevDirection == nil {
-                    return false
-                }
-                if blocksScrollWithPalm && prevDirection == nil {
-                    return false
-                }
-                return Self.shouldSuppress(
-                    count: effectiveMaxFingers,
-                    isLauncherOpen: isLauncherOpen,
-                    spreadRatio: logRatio,
-                    spreadDelta: spreadDelta,
-                    dx: dx,
-                    dy: dy,
-                    config: config
-                )
-            }()
+            let suppressFrame = Self.shouldSuppress(
+                count: effectiveMaxFingers,
+                isLauncherOpen: isLauncherOpen,
+                spreadRatio: logRatio,
+                spreadDelta: spreadDelta,
+                dx: dx,
+                dy: dy,
+                config: config
+            )
 
             // Short debounce prevents same-gesture jitter while letting open -> close -> open run immediately.
             let minCooldown: TimeInterval = (lastTriggerDirection == (isLauncherOpen ? .opening : .closing)) ? 0.0 : 0.08
@@ -317,11 +304,10 @@ struct TouchGestureAnalyzer: Sendable {
             var activeDirection = prevDirection
             var activeCandidate = prevCandidate
 
-            if activeDirection == nil, count >= 4, !blocksScrollWithPalm {
+            if activeDirection == nil, count >= 4 {
                 if !isLauncherOpen,
-                   logRatio <= -0.032,
-                   isPinchDominant,
-                   Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: true) {
+                   logRatio <= -0.018,
+                   isPinchDominant {
                     let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchIn5 : .pinchIn4
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .opening
@@ -329,9 +315,8 @@ struct TouchGestureAnalyzer: Sendable {
                         effectiveMinFingers = 4
                     }
                 } else if isLauncherOpen,
-                          logRatio >= 0.032,
-                          isPinchDominant,
-                          Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: false) {
+                          logRatio >= 0.018,
+                          isPinchDominant {
                     let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchOut5Dismiss : .pinchOutDismiss
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .closing

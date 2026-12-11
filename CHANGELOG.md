@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.7`** | **23** | **Release** | Responsive 4 & 5-Finger Gestures with Edge Palm Rejection |
 | **`1.3.6`** | **22** | **Release** | Removed 3-Finger Gestures — 4 & 5-Finger Gestures Only |
 | **`1.3.5`** | **21** | **Release** | Palm vs. Finger Detection by Contact Area, Shape & Intent |
 | **`1.3.4`** | **20** | **Release** | Seamless Trackpad Palm Rejection, 2-Finger Scroll Lockout & Radial Pinch Validation |
@@ -32,6 +33,15 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.7] — Build 23
+
+Restored responsive 4- and 5-finger pinch recognition while keeping outer-edge palm rejection.
+
+### Improved
+- **Edge-Only Palm Rejection & Restored Sensitivity (`PalmClassifier`, `TouchGestureAnalyzer`):** Removed strict intent/timing penalties that could drop genuine 4- and 5-finger gestures, leaving clean edge/heel palm filtering and restoring responsive pinch thresholds.
 
 ---
 

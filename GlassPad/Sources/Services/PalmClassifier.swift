@@ -114,31 +114,6 @@ struct PalmClassifier: Sendable {
             }
         }
 
-        // Intent: timing and motion relative to the rest of the hand.
-        let age = timestamp - track.firstSeen
-        let otherTracks = others.compactMap { tracks[$0.id] }
-        let earliestOther = otherTracks.map(\.firstSeen).min() ?? timestamp
-        let movingOthers = otherTracks.filter { $0.travel > 0.04 }.count
-
-        // Resting before the fingers arrived and still not moving: a hand resting on the pad.
-        // Fingers of one deliberate gesture land within ~0.3 s of each other, so a longer head start is conclusive.
-        if track.travel < 0.012, age > 0.12, earliestOther >= track.firstSeen + 0.12 {
-            score += earliestOther >= track.firstSeen + 0.30 ? 1.0 : 0.7
-        }
-
-        // Stationary while two or more other touches are moving: not part of the gesture.
-        if track.travel < 0.015, age > 0.06, movingOthers >= 2 {
-            score += 0.5
-        }
-
-        // Lands far from a hand cluster that has already been moving for a while: a stray brush.
-        if age < 0.12,
-           distanceToCluster > 0.30,
-           !otherTracks.isEmpty,
-           otherTracks.allSatisfy({ timestamp - $0.firstSeen > 0.25 && $0.travel > 0.03 }) {
-            score += 1.0
-        }
-
         return score
     }
 
