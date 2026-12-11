@@ -818,4 +818,73 @@ final class GestureEngineTests: XCTestCase {
             )
         )
     }
+
+    func testPalmRejectionBlocksEdgePalmAndTwoFingerScrollTriggers() {
+        // 1. Edge heel/palm contact far from 2 scrolling fingers is filtered out
+        let withEdgePalm = [
+            CGPoint(x: 0.48, y: 0.52),
+            CGPoint(x: 0.56, y: 0.52),
+            CGPoint(x: 0.03, y: 0.03),
+        ]
+        XCTAssertEqual(TouchGestureAnalyzer.filterPalmPoints(withEdgePalm).count, 2)
+
+        // Genuine 4-finger corner pinch stays intact even if near outer margin when clustered with neighbors
+        let genuine4 = [
+            CGPoint(x: 0.25, y: 0.25),
+            CGPoint(x: 0.75, y: 0.25),
+            CGPoint(x: 0.25, y: 0.75),
+            CGPoint(x: 0.75, y: 0.75),
+        ]
+        XCTAssertEqual(TouchGestureAnalyzer.filterPalmPoints(genuine4).count, 4)
+
+        // 2. Two fingers scrolling vertically in parallel + stationary inner palm contact never triggers pinchIn3/pinchIn4
+        var scrollAnalyzer = TouchGestureAnalyzer()
+        var config = GestureConfiguration()
+        config.globalTrackpadGesturesEnabled = true
+        config.enabledGestures = [.pinchIn3, .pinchIn4, .pinchOutDismiss, .pinchOut3Dismiss]
+
+        let scrollStart = [
+            CGPoint(x: 0.45, y: 0.65),
+            CGPoint(x: 0.55, y: 0.65),
+            CGPoint(x: 0.20, y: 0.12),
+        ]
+        let scrollDown = [
+            CGPoint(x: 0.45, y: 0.42),
+            CGPoint(x: 0.55, y: 0.42),
+            CGPoint(x: 0.20, y: 0.125),
+        ]
+        let s1 = scrollAnalyzer.process(frame: TouchFrame(timestamp: 1.0, points: scrollStart), config: config, isLauncherOpen: false, isRecentlyScrolling: true)
+        let s2 = scrollAnalyzer.process(frame: TouchFrame(timestamp: 1.08, points: scrollDown), config: config, isLauncherOpen: false, isRecentlyScrolling: true)
+        let s3 = scrollAnalyzer.process(frame: TouchFrame(timestamp: 1.14, points: []), config: config, isLauncherOpen: false, isRecentlyScrolling: false)
+        XCTAssertNil(s1.interactivePinch)
+        XCTAssertNil(s2.interactivePinch)
+        XCTAssertFalse(s2.shouldSuppressSystemEvent)
+        XCTAssertNil(s3.triggered)
+
+        // Even without scrollWheel lockout flag, pure 2-finger scroll + stationary 3rd touch is blocked by kinematics
+        var noLockoutAnalyzer = TouchGestureAnalyzer()
+        _ = noLockoutAnalyzer.process(frame: TouchFrame(timestamp: 2.0, points: scrollStart), config: config, isLauncherOpen: false, isRecentlyScrolling: false)
+        let k2 = noLockoutAnalyzer.process(frame: TouchFrame(timestamp: 2.08, points: scrollDown), config: config, isLauncherOpen: false, isRecentlyScrolling: false)
+        let k3 = noLockoutAnalyzer.process(frame: TouchFrame(timestamp: 2.14, points: []), config: config, isLauncherOpen: false, isRecentlyScrolling: false)
+        XCTAssertNil(k2.interactivePinch)
+        XCTAssertNil(k3.triggered)
+
+        // 3. Genuine 3-finger pinch still triggers when NOT scrolling
+        var valid3Analyzer = TouchGestureAnalyzer()
+        let spread3 = [
+            CGPoint(x: 0.25, y: 0.30),
+            CGPoint(x: 0.75, y: 0.30),
+            CGPoint(x: 0.50, y: 0.78),
+        ]
+        let pinched3 = [
+            CGPoint(x: 0.45, y: 0.44),
+            CGPoint(x: 0.55, y: 0.44),
+            CGPoint(x: 0.50, y: 0.52),
+        ]
+        _ = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.0, points: spread3), config: config, isLauncherOpen: false)
+        let v2 = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.1, points: pinched3), config: config, isLauncherOpen: false)
+        let v3 = valid3Analyzer.process(frame: TouchFrame(timestamp: 3.15, points: []), config: config, isLauncherOpen: false)
+        XCTAssertNotNil(v2.interactivePinch)
+        XCTAssertEqual(v3.triggered, .pinchIn3)
+    }
 }

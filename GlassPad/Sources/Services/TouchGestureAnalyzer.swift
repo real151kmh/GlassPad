@@ -35,6 +35,7 @@ struct TouchGestureAnalyzer: Sendable {
             fingerCount: Int,
             startTime: TimeInterval,
             lastTimestamp: TimeInterval,
+            initialPoints: [CGPoint],
             initialSpread: CGFloat,
             initialCentroid: CGPoint,
             lastCentroid: CGPoint,
@@ -58,7 +59,7 @@ struct TouchGestureAnalyzer: Sendable {
     private var threeFingerTapCount: Int = 0
 
     var hasActiveInteractivePinch: Bool {
-        if case .tracking(_, _, _, _, _, _, _, _, .some, _, _, _) = state {
+        if case .tracking(_, _, _, _, _, _, _, _, _, .some, _, _, _) = state {
             return true
         }
         return false
@@ -72,9 +73,11 @@ struct TouchGestureAnalyzer: Sendable {
     mutating func process(
         frame: TouchFrame,
         config: GestureConfiguration,
-        isLauncherOpen: Bool
+        isLauncherOpen: Bool,
+        isRecentlyScrolling: Bool = false
     ) -> GestureAnalysisOutput {
-        let count = frame.points.count
+        let points = Self.filterPalmPoints(frame.points)
+        let count = points.count
 
         // Guard against stale states when macOS drops the finger-lift frame.
         switch state {
@@ -91,7 +94,7 @@ struct TouchGestureAnalyzer: Sendable {
                 state = .awaitingRelease(lastTimestamp: frame.timestamp, direction: lastTriggerDirection ?? .opening)
                 return GestureAnalysisOutput(shouldSuppressSystemEvent: true)
             }
-        case .tracking(_, _, let prevLastTimestamp, _, _, _, _, _, let prevDir, let prevCandidate, let prevProgress, let prevVelocity):
+        case .tracking(_, _, let prevLastTimestamp, _, _, _, _, _, _, let prevDir, let prevCandidate, let prevProgress, let prevVelocity):
             let staleTimeout: TimeInterval = prevDir != nil ? 0.65 : 0.85
             if frame.timestamp - prevLastTimestamp > staleTimeout {
                 state = .idle
@@ -113,6 +116,7 @@ struct TouchGestureAnalyzer: Sendable {
             if case .tracking(
                 let fingerCount,
                 let startTime,
+                _,
                 _,
                 _,
                 let initialCentroid,
@@ -149,7 +153,7 @@ struct TouchGestureAnalyzer: Sendable {
 
         // Finalize early if fingers drop below the active interactive pinch finger count (4 -> 3 or 3 -> <3).
         if case .tracking(
-            _, _, _, _, _, _, _,
+            _, _, _, _, _, _, _, _,
             let activeMinFingers,
             let interactiveDirection?,
             let interactiveCandidate,
@@ -166,8 +170,8 @@ struct TouchGestureAnalyzer: Sendable {
             )
         }
 
-        let centroid = Self.centroid(of: frame.points)
-        let spread = Self.averageRadius(of: frame.points, centroid: centroid)
+        let centroid = Self.centroid(of: points)
+        let spread = Self.averageRadius(of: points, centroid: centroid)
 
         switch state {
         case .awaitingRelease:
@@ -178,6 +182,7 @@ struct TouchGestureAnalyzer: Sendable {
                 fingerCount: count,
                 startTime: frame.timestamp,
                 lastTimestamp: frame.timestamp,
+                initialPoints: points,
                 initialSpread: max(spread, 0.001),
                 initialCentroid: centroid,
                 lastCentroid: centroid,
@@ -188,7 +193,7 @@ struct TouchGestureAnalyzer: Sendable {
                 lastPinchProgress: 0,
                 lastPinchVelocity: 0
             )
-            let suppressInitial = Self.shouldSuppress(
+            let suppressInitial = (isRecentlyScrolling && count == 3) ? false : Self.shouldSuppress(
                 count: count,
                 isLauncherOpen: isLauncherOpen,
                 spreadRatio: 0,
@@ -203,6 +208,7 @@ struct TouchGestureAnalyzer: Sendable {
             let prevFingerCount,
             let startTime,
             let prevLastTimestamp,
+            let prevInitialPoints,
             let prevInitialSpread,
             let prevInitialCentroid,
             _,
@@ -215,6 +221,7 @@ struct TouchGestureAnalyzer: Sendable {
         ):
             var effectiveFingerCount = prevFingerCount
             var effectiveMaxFingers = max(maxFingers, count)
+            var effectiveInitialPoints = prevInitialPoints
             var effectiveInitialSpread = prevInitialSpread
             var effectiveInitialCentroid = prevInitialCentroid
             var effectiveMinFingers = prevMinFingers
@@ -223,6 +230,7 @@ struct TouchGestureAnalyzer: Sendable {
             if count > maxFingers && prevDirection == nil && (frame.timestamp - startTime) <= 0.28 {
                 effectiveFingerCount = count
                 effectiveMaxFingers = count
+                effectiveInitialPoints = points
                 effectiveInitialSpread = max(spread, 0.001)
                 effectiveInitialCentroid = centroid
                 if count >= 4 {
@@ -238,17 +246,31 @@ struct TouchGestureAnalyzer: Sendable {
             let logRatio = log(curSpread / baseSpread)
             let dx = centroid.x - effectiveInitialCentroid.x
             let dy = centroid.y - effectiveInitialCentroid.y
-            let isPinchDominant = abs(spreadDelta) >= hypot(dx, dy) * 0.32
-
-            let suppressFrame = Self.shouldSuppress(
-                count: effectiveMaxFingers,
-                isLauncherOpen: isLauncherOpen,
-                spreadRatio: logRatio,
-                spreadDelta: spreadDelta,
-                dx: dx,
-                dy: dy,
-                config: config
+            let centroidTravel = hypot(dx, dy)
+            let requiredDominance: CGFloat = isRecentlyScrolling ? 0.55 : (count == 3 ? 0.55 : 0.40)
+            let isPinchDominant = abs(spreadDelta) >= centroidTravel * requiredDominance
+            let blocksScrollWithPalm = Self.isLikelyTwoFingerScrollWithPalm(
+                initialPoints: effectiveInitialPoints,
+                currentPoints: points
             )
+
+            let suppressFrame: Bool = {
+                if isRecentlyScrolling && count == 3 && prevDirection == nil {
+                    return false
+                }
+                if blocksScrollWithPalm && prevDirection == nil {
+                    return false
+                }
+                return Self.shouldSuppress(
+                    count: effectiveMaxFingers,
+                    isLauncherOpen: isLauncherOpen,
+                    spreadRatio: logRatio,
+                    spreadDelta: spreadDelta,
+                    dx: dx,
+                    dy: dy,
+                    config: config
+                )
+            }()
 
             // Short debounce prevents same-gesture jitter while letting open -> close -> open run immediately.
             let minCooldown: TimeInterval = (lastTriggerDirection == (isLauncherOpen ? .opening : .closing)) ? 0.0 : 0.08
@@ -257,6 +279,7 @@ struct TouchGestureAnalyzer: Sendable {
                     fingerCount: effectiveFingerCount,
                     startTime: startTime,
                     lastTimestamp: frame.timestamp,
+                    initialPoints: effectiveInitialPoints,
                     initialSpread: effectiveInitialSpread,
                     initialCentroid: effectiveInitialCentroid,
                     lastCentroid: centroid,
@@ -273,8 +296,11 @@ struct TouchGestureAnalyzer: Sendable {
             var activeDirection = prevDirection
             var activeCandidate = prevCandidate
 
-            if activeDirection == nil, count >= 4 {
-                if !isLauncherOpen, logRatio <= -0.018, isPinchDominant {
+            if activeDirection == nil, count >= 4, !blocksScrollWithPalm {
+                if !isLauncherOpen,
+                   logRatio <= -0.032,
+                   isPinchDominant,
+                   Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: true) {
                     let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchIn5 : .pinchIn4
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .opening
@@ -287,8 +313,9 @@ struct TouchGestureAnalyzer: Sendable {
                         effectiveMinFingers = 4
                     }
                 } else if isLauncherOpen,
-                          logRatio >= 0.018,
-                          isPinchDominant {
+                          logRatio >= 0.032,
+                          isPinchDominant,
+                          Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: false) {
                     let candidate: TrackpadGestureType = effectiveMaxFingers >= 5 ? .pinchOut5Dismiss : .pinchOutDismiss
                     if config.enabledGestures.contains(candidate) {
                         activeDirection = .closing
@@ -316,22 +343,24 @@ struct TouchGestureAnalyzer: Sendable {
                         }
                     }
                 }
-            } else if activeDirection == nil, count == 3, effectiveMaxFingers == 3 {
+            } else if activeDirection == nil, count == 3, effectiveMaxFingers == 3, !isRecentlyScrolling, !blocksScrollWithPalm {
                 let elapsed = frame.timestamp - startTime
                 let has4Or5Open = config.enabledGestures.contains(.pinchIn4) || config.enabledGestures.contains(.pinchIn5)
                 let has4Or5Close = config.enabledGestures.contains(.pinchOutDismiss) || config.enabledGestures.contains(.pinchOut5Dismiss)
                 if !isLauncherOpen,
                    config.enabledGestures.contains(.pinchIn3),
-                   logRatio <= -0.018,
+                   logRatio <= -0.048,
                    isPinchDominant,
+                   Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: true),
                    (!has4Or5Open || elapsed >= 0.06) {
                     activeDirection = .opening
                     activeCandidate = .pinchIn3
                     effectiveMinFingers = 3
                 } else if isLauncherOpen,
                           config.enabledGestures.contains(.pinchOut3Dismiss),
-                          logRatio >= 0.018,
+                          logRatio >= 0.048,
                           isPinchDominant,
+                          Self.hasMultiFingerRadialMotion(initialPoints: effectiveInitialPoints, currentPoints: points, initialCentroid: effectiveInitialCentroid, isOpening: false),
                           (!has4Or5Close || elapsed >= 0.06) {
                     activeDirection = .closing
                     activeCandidate = .pinchOut3Dismiss
@@ -375,6 +404,7 @@ struct TouchGestureAnalyzer: Sendable {
                     fingerCount: effectiveFingerCount,
                     startTime: startTime,
                     lastTimestamp: frame.timestamp,
+                    initialPoints: effectiveInitialPoints,
                     initialSpread: effectiveInitialSpread,
                     initialCentroid: effectiveInitialCentroid,
                     lastCentroid: centroid,
@@ -397,6 +427,7 @@ struct TouchGestureAnalyzer: Sendable {
                 fingerCount: effectiveFingerCount,
                 startTime: startTime,
                 lastTimestamp: frame.timestamp,
+                initialPoints: effectiveInitialPoints,
                 initialSpread: effectiveInitialSpread,
                 initialCentroid: effectiveInitialCentroid,
                 lastCentroid: centroid,
@@ -564,5 +595,131 @@ struct TouchGestureAnalyzer: Sendable {
             total += hypot(p.x - centroid.x, p.y - centroid.y)
         }
         return total / CGFloat(points.count)
+    }
+
+    /// Filters out resting heel/palm contacts in the outer trackpad perimeter that sit far from the active finger cluster.
+    static func filterPalmPoints(_ points: [CGPoint]) -> [CGPoint] {
+        guard points.count >= 3 else { return points }
+
+        var kept: [CGPoint] = []
+        kept.reserveCapacity(points.count)
+
+        for i in points.indices {
+            let candidate = points[i]
+            let inEdgeZone = candidate.x < 0.06 || candidate.x > 0.94 || candidate.y < 0.065
+            guard inEdgeZone else {
+                kept.append(candidate)
+                continue
+            }
+
+            var minNeighborDist = CGFloat.greatestFiniteMagnitude
+            var otherSumX: CGFloat = 0
+            var otherSumY: CGFloat = 0
+            var otherCount: CGFloat = 0
+            for j in points.indices where j != i {
+                let other = points[j]
+                let d = hypot(candidate.x - other.x, candidate.y - other.y)
+                if d < minNeighborDist {
+                    minNeighborDist = d
+                }
+                otherSumX += other.x
+                otherSumY += other.y
+                otherCount += 1
+            }
+
+            let otherCentroid = CGPoint(x: otherSumX / otherCount, y: otherSumY / otherCount)
+            let distToClusterCenter = hypot(candidate.x - otherCentroid.x, candidate.y - otherCentroid.y)
+            if minNeighborDist <= 0.26 && distToClusterCenter <= 0.34 {
+                kept.append(candidate)
+            }
+        }
+
+        return kept
+    }
+
+    /// Detects 2 fingers moving in parallel (2-finger scroll) accompanied by 1 stationary resting palm contact.
+    static func isLikelyTwoFingerScrollWithPalm(
+        initialPoints: [CGPoint],
+        currentPoints: [CGPoint]
+    ) -> Bool {
+        guard initialPoints.count == 3, currentPoints.count == 3 else { return false }
+        let matched = matchInitialToCurrent(initialPoints: initialPoints, currentPoints: currentPoints)
+        guard matched.count == 3 else { return false }
+
+        let byDisp = matched.sorted { $0.distance < $1.distance }
+        let stationary = byDisp[0]
+        let moverA = byDisp[1]
+        let moverB = byDisp[2]
+
+        guard stationary.distance < 0.018,
+              moverA.distance >= 0.035,
+              moverB.distance >= 0.035 else {
+            return false
+        }
+
+        let dirDot = (moverA.delta.x * moverB.delta.x + moverA.delta.y * moverB.delta.y) / (moverA.distance * moverB.distance)
+        guard dirDot > 0.78 else { return false }
+
+        let initSep = hypot(moverA.initial.x - moverB.initial.x, moverA.initial.y - moverB.initial.y)
+        let curSep = hypot(moverA.current.x - moverB.current.x, moverA.current.y - moverB.current.y)
+        let avgMove = (moverA.distance + moverB.distance) * 0.5
+        return abs(curSep - initSep) < max(0.025, 0.22 * avgMove)
+    }
+
+    /// Requires at least two distinct touches moving radially in the pinch direction before starting an interactive pinch.
+    static func hasMultiFingerRadialMotion(
+        initialPoints: [CGPoint],
+        currentPoints: [CGPoint],
+        initialCentroid: CGPoint,
+        isOpening: Bool
+    ) -> Bool {
+        guard initialPoints.count == currentPoints.count, currentPoints.count >= 3 else { return true }
+        let matched = matchInitialToCurrent(initialPoints: initialPoints, currentPoints: currentPoints)
+        var radialMatches = 0
+
+        for pair in matched {
+            let rx = initialCentroid.x - pair.initial.x
+            let ry = initialCentroid.y - pair.initial.y
+            let rLen = hypot(rx, ry)
+            guard rLen > 0.01 else { continue }
+            let ux = rx / rLen
+            let uy = ry / rLen
+            let radialDelta = pair.delta.x * ux + pair.delta.y * uy
+            if isOpening {
+                if radialDelta > 0.004 { radialMatches += 1 }
+            } else {
+                if radialDelta < -0.004 { radialMatches += 1 }
+            }
+        }
+
+        return radialMatches >= 2
+    }
+
+    private static func matchInitialToCurrent(
+        initialPoints: [CGPoint],
+        currentPoints: [CGPoint]
+    ) -> [(initial: CGPoint, current: CGPoint, delta: CGPoint, distance: CGFloat)] {
+        guard initialPoints.count == currentPoints.count else { return [] }
+        var used = [Bool](repeating: false, count: currentPoints.count)
+        var result: [(initial: CGPoint, current: CGPoint, delta: CGPoint, distance: CGFloat)] = []
+        result.reserveCapacity(initialPoints.count)
+
+        for initPt in initialPoints {
+            var bestIdx = -1
+            var bestDist = CGFloat.greatestFiniteMagnitude
+            for j in currentPoints.indices where !used[j] {
+                let d = hypot(currentPoints[j].x - initPt.x, currentPoints[j].y - initPt.y)
+                if d < bestDist {
+                    bestDist = d
+                    bestIdx = j
+                }
+            }
+            guard bestIdx >= 0 else { continue }
+            used[bestIdx] = true
+            let curPt = currentPoints[bestIdx]
+            let delta = CGPoint(x: curPt.x - initPt.x, y: curPt.y - initPt.y)
+            result.append((initial: initPt, current: curPt, delta: delta, distance: bestDist))
+        }
+        return result
     }
 }

@@ -150,6 +150,7 @@ final class GestureEngine {
         var suppressUntilUptime: TimeInterval = -10
         var activeOverride: Bool
         var capTo60Hz: Bool = false
+        var lastActiveScrollUptime: TimeInterval = -10
         var lastDispatchedPinchDirection: InteractivePinchDirection?
         var lastDispatchedPinchProgress: Double = -1
         var lastDispatchedPinchUptime: TimeInterval = -10
@@ -187,8 +188,16 @@ final class GestureEngine {
                 state.lastDispatchedPinchDirection = nil
                 state.lastDispatchedPinchProgress = -1
                 state.lastDispatchedPinchUptime = -10
+                state.lastActiveScrollUptime = -10
                 state.activeInteractiveDirection = nil
                 state.suppressUntilUptime = -10
+            }
+        }
+
+        func noteActiveTwoFingerScroll(now: TimeInterval) {
+            stateLock.withLock { state in
+                guard state.activeInteractiveDirection == nil else { return }
+                state.lastActiveScrollUptime = now
             }
         }
 
@@ -217,10 +226,12 @@ final class GestureEngine {
                 state.lastTouchTimestamp = timestamp
 
                 let frame = TouchFrame(timestamp: timestamp, points: points)
+                let isRecentlyScrolling = (now - state.lastActiveScrollUptime) < 0.22
                 let output = state.analyzer.process(
                     frame: frame,
                     config: state.config,
-                    isLauncherOpen: state.isLauncherOpen
+                    isLauncherOpen: state.isLauncherOpen,
+                    isRecentlyScrolling: isRecentlyScrolling
                 )
 
                 if let phase = output.interactivePinch {
@@ -1016,7 +1027,8 @@ final class GestureEngine {
 
     private nonisolated static func activeTouchPoints(from event: NSEvent) -> [CGPoint] {
         event.touches(matching: .touching, in: nil).compactMap { touch in
-            touch.isResting ? nil : touch.normalizedPosition
+            guard !touch.isResting, touch.type == .indirect else { return nil }
+            return touch.normalizedPosition
         }
     }
 
@@ -1167,6 +1179,17 @@ final class GestureEngine {
             if type == .scrollWheel || rawType == 19 || rawType == 20 || rawType == 30 || rawType == 31 {
                 if box.shouldSuppressCompanionEvent() {
                     return nil
+                }
+                if type == .scrollWheel {
+                    let isContinuous = cgEvent.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
+                    let scrollPhase = cgEvent.getIntegerValueField(.scrollWheelEventScrollPhase)
+                    if isContinuous && scrollPhase != 0 {
+                        let dy = cgEvent.getDoubleValueField(.scrollWheelEventPointDeltaAxis1)
+                        let dx = cgEvent.getDoubleValueField(.scrollWheelEventPointDeltaAxis2)
+                        if abs(dy) > 0.05 || abs(dx) > 0.05 {
+                            box.noteActiveTwoFingerScroll(now: ProcessInfo.processInfo.systemUptime)
+                        }
+                    }
                 }
                 return Unmanaged.passUnretained(cgEvent)
             }

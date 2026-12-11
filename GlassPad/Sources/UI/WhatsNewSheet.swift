@@ -28,12 +28,24 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.3 Highlights"
+        case highlights = "1.3.4 Highlights"
         case fullHistory = "Full History (0.1 → 1.3)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.3.4",
+            build: 20,
+            title: "Seamless Trackpad Palm & 2-Finger Scroll Rejection",
+            channel: .stable,
+            summary: "Adds multi-layer palm rejection and active 2-finger scroll lockout so brushing a palm while scrolling or resting on the trackpad never triggers GlassPad prematurely.",
+            changes: [
+                "Added spatial edge/heel palm filtering (`TouchGestureAnalyzer.filterPalmPoints`) to ignore isolated outer-edge palm contacts without interfering with genuine 4/5-finger pinches.",
+                "Added parallel 2-finger scroll + stationary palm kinematics rejection (`isLikelyTwoFingerScrollWithPalm`) and multi-finger radial pinch validation (`hasMultiFingerRadialMotion`).",
+                "Wired live continuous trackpad `.scrollWheel` lockout (`lastActiveScrollUptime`) in `GestureEngine` and restricted touch input strictly to non-resting `.indirect` trackpad touches."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.3",
             build: 19,
@@ -295,8 +307,8 @@ struct WhatsNewSheet: View {
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.3"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "19"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.4"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "20"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

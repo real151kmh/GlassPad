@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.3.4`** | **20** | **Release** | Seamless Trackpad Palm Rejection, 2-Finger Scroll Lockout & Radial Pinch Validation |
 | **`1.3.3`** | **19** | **Release** | Clear New Folder Flow, Stuck Edit Wiggle Fix, Folders Kept Across Sort Modes & Dynamic Folder Mini-Icons |
 | **`1.3.2`** | **18** | **Release** | Background Trackpad Gesture `CGEventTap` Auto-Recovery & Disabled Zombie-Tap Fix |
 | **`1.3.1`** | **17** | **Release** | `NSGlassEffectView` Rounded Corner Rim Fix, Dynamic DMG Version Backdrop & Spotlight Hygiene |
@@ -29,6 +30,16 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.3.4] — Build 20
+
+Seamless trackpad palm rejection and 2-finger scroll immunity matching macOS's native Apps gesture feel.
+
+### Fixed & Improved
+- **Perimeter Palm Filtering (`TouchGestureAnalyzer`):** Rejects isolated resting edge/heel contacts in `filterPalmPoints` while preserving wide 4/5-finger pinches.
+- **2-Finger Scroll + Stationary Palm Immunity (`TouchGestureAnalyzer`, `GestureEngine`):** Detects parallel 2-finger scrolling with a resting palm (`isLikelyTwoFingerScrollWithPalm`), enforces multi-finger radial pinch movement (`hasMultiFingerRadialMotion`), filters strictly to non-resting `.indirect` trackpad touches, and locks out accidental 3-finger pinch triggers during active `.scrollWheel` trackpad scrolling.
 
 ---
 

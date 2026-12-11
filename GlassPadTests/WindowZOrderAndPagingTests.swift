@@ -352,60 +352,64 @@ final class WindowZOrderAndPagingTests: XCTestCase {
     @MainActor
     func testChangelogCoversFullZeroBetaToOneZeroTimeline() {
         let log = WhatsNewSheet.fullChangelog
-        XCTAssertEqual(log.count, 19)
-        XCTAssertEqual(log.first?.version, "1.3.3")
-        XCTAssertEqual(log.first?.build, 19)
+        XCTAssertEqual(log.count, 20)
+        XCTAssertEqual(log.first?.version, "1.3.4")
+        XCTAssertEqual(log.first?.build, 20)
         XCTAssertEqual(log.first?.channel, .stable)
         XCTAssertEqual(log.first?.isBeta, false)
         XCTAssertEqual(log.first?.isPrerelease, false)
 
-        XCTAssertEqual(log[1].version, "1.3.2")
-        XCTAssertEqual(log[1].build, 18)
+        XCTAssertEqual(log[1].version, "1.3.3")
+        XCTAssertEqual(log[1].build, 19)
         XCTAssertEqual(log[1].channel, .stable)
 
-        XCTAssertEqual(log[2].version, "1.3.1")
-        XCTAssertEqual(log[2].build, 17)
+        XCTAssertEqual(log[2].version, "1.3.2")
+        XCTAssertEqual(log[2].build, 18)
         XCTAssertEqual(log[2].channel, .stable)
 
-        XCTAssertEqual(log[3].version, "1.3.0")
-        XCTAssertEqual(log[3].build, 16)
+        XCTAssertEqual(log[3].version, "1.3.1")
+        XCTAssertEqual(log[3].build, 17)
         XCTAssertEqual(log[3].channel, .stable)
 
-        XCTAssertEqual(log[4].version, "1.2.2")
-        XCTAssertEqual(log[4].build, 15)
+        XCTAssertEqual(log[4].version, "1.3.0")
+        XCTAssertEqual(log[4].build, 16)
         XCTAssertEqual(log[4].channel, .stable)
 
-        XCTAssertEqual(log[5].version, "1.2.1")
-        XCTAssertEqual(log[5].build, 14)
+        XCTAssertEqual(log[5].version, "1.2.2")
+        XCTAssertEqual(log[5].build, 15)
         XCTAssertEqual(log[5].channel, .stable)
 
-        XCTAssertEqual(log[6].version, "1.2.0")
-        XCTAssertEqual(log[6].build, 13)
+        XCTAssertEqual(log[6].version, "1.2.1")
+        XCTAssertEqual(log[6].build, 14)
         XCTAssertEqual(log[6].channel, .stable)
 
-        XCTAssertEqual(log[7].version, "1.1.0")
-        XCTAssertEqual(log[7].build, 12)
+        XCTAssertEqual(log[7].version, "1.2.0")
+        XCTAssertEqual(log[7].build, 13)
         XCTAssertEqual(log[7].channel, .stable)
 
-        XCTAssertEqual(log[8].version, "1.0.0")
-        XCTAssertEqual(log[8].build, 11)
+        XCTAssertEqual(log[8].version, "1.1.0")
+        XCTAssertEqual(log[8].build, 12)
         XCTAssertEqual(log[8].channel, .stable)
-        XCTAssertFalse(log[8].isPrerelease)
 
-        XCTAssertEqual(log[9].version, "0.9.1-rc.2")
-        XCTAssertEqual(log[9].build, 10)
-        XCTAssertEqual(log[9].channel, .releaseCandidate)
-        XCTAssertTrue(log[9].isPrerelease)
+        XCTAssertEqual(log[9].version, "1.0.0")
+        XCTAssertEqual(log[9].build, 11)
+        XCTAssertEqual(log[9].channel, .stable)
+        XCTAssertFalse(log[9].isPrerelease)
 
-        XCTAssertEqual(log[10].version, "0.9.0-rc.1")
-        XCTAssertEqual(log[10].build, 9)
+        XCTAssertEqual(log[10].version, "0.9.1-rc.2")
+        XCTAssertEqual(log[10].build, 10)
         XCTAssertEqual(log[10].channel, .releaseCandidate)
         XCTAssertTrue(log[10].isPrerelease)
 
+        XCTAssertEqual(log[11].version, "0.9.0-rc.1")
+        XCTAssertEqual(log[11].build, 9)
+        XCTAssertEqual(log[11].channel, .releaseCandidate)
+        XCTAssertTrue(log[11].isPrerelease)
+
         XCTAssertEqual(log.last?.version, "0.1.0-beta.1")
         XCTAssertEqual(log.last?.build, 1)
-        XCTAssertEqual(log.map(\.build), Array((1...19).reversed()))
-        XCTAssertTrue(log.dropFirst(11).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
+        XCTAssertEqual(log.map(\.build), Array((1...20).reversed()))
+        XCTAssertTrue(log.dropFirst(12).allSatisfy { $0.isBeta && $0.channel == .beta && $0.version.hasPrefix("0.") && $0.version.contains("beta.") })
         XCTAssertTrue(log.allSatisfy { !$0.summary.isEmpty && !$0.changes.isEmpty })
     }
 
