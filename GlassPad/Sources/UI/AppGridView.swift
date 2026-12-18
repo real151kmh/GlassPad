@@ -778,12 +778,16 @@ struct AppGridView: View {
         }
     }
 
+    private func targetLauncherWindow() -> NSWindow? {
+        NSApp.windows.first(where: { $0 is LauncherPanel && $0.isVisible }) ?? NSApp.keyWindow
+    }
+
     private func updateContinuousEdgeScroll() {
-        guard let keyWindow = NSApp.keyWindow,
-              let scrollView = findMainVerticalScrollView(in: keyWindow.contentView) else {
+        guard let targetWindow = targetLauncherWindow(),
+              let scrollView = findMainVerticalScrollView(in: targetWindow.contentView) else {
             return
         }
-        let mouseInWindow = keyWindow.mouseLocationOutsideOfEventStream
+        let mouseInWindow = targetWindow.mouseLocationOutsideOfEventStream
         let pointInScroll = scrollView.convert(mouseInWindow, from: nil)
         let zone: CGFloat = 44
         let dir: Int
@@ -804,7 +808,7 @@ struct AppGridView: View {
         guard flippedDir != 0 else { return }
         continuousEdgeScrollTask = Task { @MainActor in
             while !Task.isCancelled && dragCoordinator.isDragging {
-                guard let currentWindow = NSApp.keyWindow,
+                guard let currentWindow = targetLauncherWindow(),
                       let sv = findMainVerticalScrollView(in: currentWindow.contentView),
                       let docView = sv.documentView else {
                     break

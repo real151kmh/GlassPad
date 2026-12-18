@@ -215,7 +215,7 @@ final class GestureEngine {
 
         func processGestureFrame(
             timestamp: TimeInterval,
-            contacts: [TouchContact]
+            points: [CGPoint]
         ) -> (shouldSuppress: Bool, output: GestureAnalysisOutput?) {
             let now = ProcessInfo.processInfo.systemUptime
             return stateLock.withLock { state in
@@ -225,7 +225,7 @@ final class GestureEngine {
                 }
                 state.lastTouchTimestamp = timestamp
 
-                let frame = TouchFrame(timestamp: timestamp, points: contacts.map(\.position), contacts: contacts)
+                let frame = TouchFrame(timestamp: timestamp, points: points)
                 let isRecentlyScrolling = (now - state.lastActiveScrollUptime) < 0.22
                 let output = state.analyzer.process(
                     frame: frame,
@@ -630,7 +630,7 @@ final class GestureEngine {
     }
 
     func relaunchApp() {
-        let appURL = Bundle.main.bundleURL
+        let appURL = DockShortcutManager.currentMainAppBundleURL()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.activates = true
@@ -643,7 +643,7 @@ final class GestureEngine {
     }
 
     func revealAppInFinder() {
-        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        NSWorkspace.shared.activateFileViewerSelecting([DockShortcutManager.currentMainAppBundleURL()])
     }
 
     func openAccessibilitySettings() {
@@ -864,8 +864,8 @@ final class GestureEngine {
         if !forceRecordDescription && tapAccessMode != .inactive {
             return
         }
-        let contacts = Self.activeTouchContacts(from: event)
-        let frame = TouchFrame(timestamp: event.timestamp, points: contacts.map(\.position), contacts: contacts)
+        let points = Self.activeTouchPoints(from: event)
+        let frame = TouchFrame(timestamp: event.timestamp, points: points)
         processTouchFrame(frame, forceRecordDescription: forceRecordDescription)
     }
 
@@ -997,14 +997,6 @@ final class GestureEngine {
 
     // MARK: - Touch & Launchpad Key Processing
 
-    private nonisolated static func activeTouchContacts(from event: NSEvent) -> [TouchContact] {
-        let items: [(id: Int, point: CGPoint)] = event.touches(matching: .touching, in: nil).compactMap { touch in
-            guard !touch.isResting, touch.type == .indirect else { return nil }
-            return (id: touch.identity.hash, point: touch.normalizedPosition)
-        }
-        return ContactAreaProvider.shared.enrich(items)
-    }
-
     private nonisolated static func activeTouchPoints(from event: NSEvent) -> [CGPoint] {
         event.touches(matching: .touching, in: nil).compactMap { touch in
             guard !touch.isResting, touch.type == .indirect else { return nil }
@@ -1054,7 +1046,7 @@ final class GestureEngine {
             } else if let triggered = output.triggered {
                 lastDetectedGestureDescription = triggered.displayName
                 lastDetectedTimestamp = Date()
-            } else if fingerCount >= 3 {
+            } else if fingerCount >= 4 {
                 lastDetectedGestureDescription = "Detected \(fingerCount) fingers on trackpad"
                 lastDetectedTimestamp = Date()
             }
@@ -1179,10 +1171,10 @@ final class GestureEngine {
                 case .gesture:
                     let allTouches = nsEvent.touches(matching: .any, in: nil)
                     if !allTouches.isEmpty {
-                        let activeContacts = GestureEngine.activeTouchContacts(from: nsEvent)
-                        let result = box.processGestureFrame(timestamp: nsEvent.timestamp, contacts: activeContacts)
+                        let points = GestureEngine.activeTouchPoints(from: nsEvent)
+                        let result = box.processGestureFrame(timestamp: nsEvent.timestamp, points: points)
                         if let output = result.output {
-                            let count = activeContacts.count
+                            let count = points.count
                             if Thread.isMainThread {
                                 MainActor.assumeIsolated {
                                     box.onAnalysisOutput(output, count)
@@ -1269,8 +1261,8 @@ final class GestureEngine {
             let fallback = NSEvent.addGlobalMonitorForEvents(matching: [.gesture]) { [weak self] event in
                 let allTouches = event.touches(matching: .any, in: nil)
                 guard !allTouches.isEmpty else { return }
-                let contacts = Self.activeTouchContacts(from: event)
-                let frame = TouchFrame(timestamp: event.timestamp, points: contacts.map(\.position), contacts: contacts)
+                let points = Self.activeTouchPoints(from: event)
+                let frame = TouchFrame(timestamp: event.timestamp, points: points)
                 Task { @MainActor [weak self] in
                     self?.processTouchFrame(frame)
                 }

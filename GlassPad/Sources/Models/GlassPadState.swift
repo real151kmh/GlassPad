@@ -16,6 +16,7 @@ struct GlassPadState: Codable, Equatable, Sendable {
     var spaces: [LauncherSpace]
     var activeSpaceID: UUID?
     var tombstones: [AppTombstone]
+    var knownAppsByID: [String: AppItem]
     var recentDroppedFiles: [String: [String]]
     var preferences: GlassPadPreferences
 
@@ -32,6 +33,7 @@ struct GlassPadState: Codable, Equatable, Sendable {
         spaces: [LauncherSpace] = [],
         activeSpaceID: UUID? = nil,
         tombstones: [AppTombstone] = [],
+        knownAppsByID: [String: AppItem] = [:],
         recentDroppedFiles: [String: [String]] = [:],
         preferences: GlassPadPreferences = GlassPadPreferences()
     ) {
@@ -47,6 +49,7 @@ struct GlassPadState: Codable, Equatable, Sendable {
         self.spaces = spaces
         self.activeSpaceID = activeSpaceID
         self.tombstones = tombstones
+        self.knownAppsByID = knownAppsByID
         self.recentDroppedFiles = recentDroppedFiles
         self.preferences = preferences
     }
@@ -55,7 +58,7 @@ struct GlassPadState: Codable, Equatable, Sendable {
         case schemaVersion, entries, hiddenAppIDs, favoriteAppIDs
         case customCategories, usageStats, appCustomizations
         case categoryOrder, themeProfiles, spaces, activeSpaceID
-        case tombstones, recentDroppedFiles, preferences
+        case tombstones, knownAppsByID, recentDroppedFiles, preferences
     }
 
     init(from decoder: Decoder) throws {
@@ -72,6 +75,7 @@ struct GlassPadState: Codable, Equatable, Sendable {
         spaces = try c.decodeIfPresent([LauncherSpace].self, forKey: .spaces) ?? []
         activeSpaceID = try c.decodeIfPresent(UUID.self, forKey: .activeSpaceID)
         tombstones = try c.decodeIfPresent([AppTombstone].self, forKey: .tombstones) ?? []
+        knownAppsByID = try c.decodeIfPresent([String: AppItem].self, forKey: .knownAppsByID) ?? [:]
         recentDroppedFiles = try c.decodeIfPresent([String: [String]].self, forKey: .recentDroppedFiles) ?? [:]
         preferences = try c.decodeIfPresent(GlassPadPreferences.self, forKey: .preferences) ?? GlassPadPreferences()
     }
@@ -120,6 +124,12 @@ enum StateValidator {
     static let maxSpaces = 20
     static let maxFolderNestingDepth = 2
 
+    static let allowedBackdropExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "tiff", "tif", "gif"]
+    static let blockedPinnedFileExtensions: Set<String> = [
+        "command", "sh", "zsh", "bash", "csh", "ksh", "tool", "scpt", "applescript",
+        "pkg", "mpkg", "dmg", "workflow", "action", "terminal", "py", "rb", "pl",
+    ]
+
     static func validateDirectoryPath(_ rawPath: String) throws -> String {
         let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -131,11 +141,29 @@ enum StateValidator {
         if parts.contains("..") {
             throw BackupValidationError.invalidScanDirectory(rawPath)
         }
-        let standardized = URL(fileURLWithPath: trimmed).standardizedFileURL.path
-        guard standardized.hasPrefix("/") else {
+        let canonical = URL(fileURLWithPath: trimmed).resolvingSymlinksInPath().standardizedFileURL.path
+        guard canonical.hasPrefix("/") else {
             throw BackupValidationError.invalidScanDirectory(rawPath)
         }
-        return standardized
+        return canonical
+    }
+
+    static func validateBackdropPath(_ rawPath: String?) -> String? {
+        guard let rawPath,
+              let canonical = try? validateDirectoryPath(rawPath),
+              let backdropsDir = try? BackdropImageService.backdropsDirectoryURL() else {
+            return nil
+        }
+        let basePrefix = backdropsDir.resolvingSymlinksInPath().standardizedFileURL.path
+        let normalizedPrefix = basePrefix.hasSuffix("/") ? basePrefix : basePrefix + "/"
+        guard canonical.hasPrefix(normalizedPrefix) else {
+            return nil
+        }
+        let ext = URL(fileURLWithPath: canonical).pathExtension.lowercased()
+        guard allowedBackdropExtensions.contains(ext) else {
+            return nil
+        }
+        return canonical
     }
 
     static func validateSafeCustomIconFilename(_ filename: String) throws -> String {
@@ -172,6 +200,11 @@ enum StateValidator {
         a.iconSize = min(max(a.iconSize, 44.0), 112.0)
         a.labelLineLimit = min(max(a.labelLineLimit, 1), 2)
         a.labelFontSize = min(max(a.labelFontSize, 10.0), 18.0)
+
+        a.customBackdropPath = validateBackdropPath(a.customBackdropPath)
+        if a.backdropSource == .customImage && a.customBackdropPath == nil {
+            a.backdropSource = .liveWindowBlur
+        }
 
         if case .custom(let color) = a.accentMode {
             a.accentMode = .custom(color.clamped())
@@ -253,7 +286,14 @@ enum StateValidator {
                 }
                 pinned.title = cleanTitle
                 if let path = pinned.targetPath {
-                    pinned.targetPath = try validateDirectoryPath(path)
+                    let validPath = try validateDirectoryPath(path)
+                    if pinned.kind == .file {
+                        let ext = URL(fileURLWithPath: validPath).pathExtension.lowercased()
+                        guard !blockedPinnedFileExtensions.contains(ext) else {
+                            throw BackupValidationError.invalidScanDirectory(path)
+                        }
+                    }
+                    pinned.targetPath = validPath
                 }
                 if let sc = pinned.shortcutName {
                     let cleanSC = sc.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -290,6 +330,14 @@ enum StateValidator {
         sanitized.preferences.customScanDirectories = cleanDirs
 
         sanitized.preferences.appearance = sanitizeAppearance(sanitized.preferences.appearance)
+        if let rawShortcutPath = sanitized.preferences.dockShortcutPath {
+            if let validShortcut = try? validateDirectoryPath(rawShortcutPath),
+               URL(fileURLWithPath: validShortcut).pathExtension.lowercased() == "app" {
+                sanitized.preferences.dockShortcutPath = validShortcut
+            } else {
+                sanitized.preferences.dockShortcutPath = nil
+            }
+        }
         sanitized.preferences.gestures.sensitivity = min(max(sanitized.preferences.gestures.sensitivity, 0.1), 1.0)
         sanitized.preferences.gestures.hotCornerDwellSeconds = min(max(sanitized.preferences.gestures.hotCornerDwellSeconds, 0.1), 1.5)
         sanitized.preferences.tombstoneGraceHours = min(max(sanitized.preferences.tombstoneGraceHours, 1), 168)
@@ -426,6 +474,17 @@ enum StateValidator {
         sanitized.tombstones = sanitized.tombstones.filter {
             now.timeIntervalSince($0.removedAt) <= maxAge && !$0.appID.isEmpty
         }
+
+        // Sanitize persisted known-app metadata map (capped for bounded backup size)
+        var cleanKnownApps: [String: AppItem] = [:]
+        for (appID, app) in sanitized.knownAppsByID.prefix(2000) {
+            guard !appID.isEmpty, !appID.contains("\0"),
+                  (try? validateDirectoryPath(app.bundleURL.path)) != nil else {
+                continue
+            }
+            cleanKnownApps[appID] = app
+        }
+        sanitized.knownAppsByID = cleanKnownApps
 
         // Sanitize recent dropped files map
         var cleanDropped: [String: [String]] = [:]

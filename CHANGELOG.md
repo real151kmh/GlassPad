@@ -8,6 +8,7 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 
 | Version | Build | Channel | Milestone |
 | :--- | :---: | :---: | :--- |
+| **`1.4.0`** | **25** | **Release** | Comprehensive Audit Remediation — Subfolder Sorting & Picker, True Clear Glass, Unblocked Drag Gutters, Hardened Security, O(1) LRU Icon Cache & Docs Sync |
 | **`1.3.8`** | **24** | **Release** | Reliable 4 & 5-Finger Pinch Detection (Thumb-Safe Edge Palm Filter) |
 | **`1.3.7`** | **23** | **Release** | Responsive 4 & 5-Finger Gestures with Edge Palm Rejection |
 | **`1.3.6`** | **22** | **Release** | Removed 3-Finger Gestures — 4 & 5-Finger Gestures Only |
@@ -34,6 +35,31 @@ GlassPad follows semantic versioning with monotonically increasing `CFBundleVers
 | `0.1.0-beta.1` | 1 | Beta | Initial Native Swift 6 Launchpad Foundation |
 
 > **Repository History Note:** Prior `0.1.0-beta.1` through `0.9.1-rc.2` milestones before initial repository publication are documented faithfully below and inside Settings → About → **Changelog & Release Notes…**.
+
+---
+
+## [1.4.0] — Build 25
+
+Major quality, security, performance, and documentation release addressing every issue surfaced in a full codebase and live GUI audit.
+
+### Fixed
+- **Subfolder Sorting & Multi-App Picker (`GlassPadStore`, `GlassPadStore+SmartAndNested`, `FolderOverlayView`):** Extended `sortFolderAlphabetically(id:)` to search and sort nested subfolders A–Z, added `createSubfolder(in:appIDs:name:)`, and replaced the blind 2-app subfolder alert with an interactive **New Subfolder** picker sheet.
+- **True `Clear Glass` Styling (`LiquidGlassModifiers`):** Wired `NSGlassEffectView.style` directly to `.clear` vs `.regular` (instead of hardcoding `.regular`) with calibrated scrim contrast for readability.
+- **Unblocked Floating Window Drag Gutters (`LauncherRootView`):** Moved left, right (`16pt`), and bottom (`12pt`) `WindowDragHandle` strips into a conditionally hit-tested overlay above the continuous scroll container (while keeping `7pt` resize edges and `68pt` header chrome intact).
+- **Cold-Launch Update & Unmounted Volume Tombstones (`GlassPadState`, `GlassPadStore`):** Added persisted `knownAppsByID` metadata (`StateValidator` sanitized) so apps missing on startup or living on unmounted `/Volumes/...` drives receive tombstones and unmounted badges immediately instead of being pruned.
+- **Drag Watchdog & Non-Key Settings Preview Scrolling (`DragCoordinator`, `AppGridView`):** Stopped the 4-second drag watchdog from cancelling active drags while the primary mouse button remains held, and targeted visible `LauncherPanel` windows directly so edge-scrolling works in non-key Settings Preview mode.
+- **DisplayLink Ease-In Curve (`WindowLevelCoordinator`):** Fixed `DisplayLinkWindowAlphaAnimator` ease-in progress (`linear²`) and exposed unit-tested `easedProgress(linear:useEaseIn:)`.
+- **Settings Width, Setup Frame & Upgrade What's New (`SettingsWindowController`, `SettingsView`, `OnboardingOverlayView`, `AppDelegate`, `GlassPadStore`, `AdvancedAndAboutTabs`, `GesturesSettingsTab`):** Widened default Settings content size to `880 × 660` (`840 × 580` minimum) with `.balanced` split view to prevent unified toolbar title truncation, made Setup Wizard framing flexible (`680 × 644` ideal), auto-presented `WhatsNewSheet` after version upgrades (`presentWhatsNewIfUpgraded()`), marked What's New seen on About dismiss, removed stale 3-finger UI copy, and set `openAppWhenRun = true` with bridge-ready waiting across `GlassPadAppIntents`.
+
+### Security & Hardening
+- **Backup & Path Validation (`GlassPadState`, `BackdropImageService`):** Added symlink canonicalization (`resolvingSymlinksInPath`) to `StateValidator.validateDirectoryPath`, restricted `customBackdropPath` to GlassPad's `Backdrops` directory with allowed image extensions, validated `dockShortcutPath`, and rejected script/installer extensions on imported pinned files.
+- **Atomic Dock Shortcut & Live Rename Resilience (`DockShortcutManager`, `GestureEngine`):** Upgraded `installShortcut` to stage and swap atomically, and added `currentMainAppBundleURL()` so `relaunchApp()` and `revealAppInFinder()` keep working even after live `GlassPad Settings.app` renames.
+- **Quick Commands & Uninstaller Safety (`AppLauncherService`, `AppUninstallerService`):** `Lock Screen` posts immediate `⌃⌘Q` when Accessibility-trusted (falling back to `ScreenSaverEngine.app`), `Empty Trash` safely cleans local and mounted non-hidden volume trashes off the main thread while skipping `.DS_Store`, and uninstaller name-matching now requires `>= 5` characters, excludes common generic words, and leaves heuristic matches unchecked by default.
+
+### Performance & Code Cleanup
+- **Unified O(1) LRU Icon Cache (`IconCacheService`):** Consolidated `memoryCache` into an array-backed doubly-linked-list `SendableCGImageCache` enforcing count (`500`) and byte-cost (`128 MB`) bounds in O(1) and aligned memory/disk key paths (`app.bundleURL.path`).
+- **Rolling-Row Fuzzy Edit Distance (`FuzzySearchEngine`):** Replaced per-comparison 2D `[[Int]]` heap allocations in `damerauLevenshtein` with three rolling 1D `[Int]` rows, and clarified `onlyHidden` vs `includeHidden` alias.
+- **Dead Code Removal (`TouchGestureAnalyzer`, `GestureEngine`, `LiquidGlassModifiers`, `WindowLevelCoordinator`, `ThemeAndAppearance`):** Removed unused `ContactAreaProvider.swift` (`dlopen` private `MultitouchSupport`), `PalmClassifier.swift`, dead 3-finger branches/helpers, and no-op stubs (`AdaptiveContrastProfile`, `tileLabelShadow`, `HorizontalEdgeFadeModifier`, `ProMotionRefreshBooster`, `showBottomStatusBar`).
 
 ---
 
@@ -116,7 +142,7 @@ Maintenance release fixing floating Liquid Glass outer corner rims, parameterizi
 - **`NSGlassEffectView` Corner Rim Bleed (`LiquidGlassModifiers`):** Kept the root `WindowGlassContainerView` unclipped and moved backdrop scrim corner rounding onto a leaf sibling `dimOverlayView`, eliminating faint outer square corner artifacts on floating Liquid Glass panels.
 - **Dynamic DMG Version Backdrop (`scripts/generate_assets.swift`, `scripts/build_dmg.sh`):** Parameterized `GLASSPAD_VERSION` and regenerated `dmg_background.png` cleanly during every DMG build so the installer window always displays the exact release version (`Version 1.3.1`).
 - **Spotlight & LaunchServices Hygiene (`scripts/build_dmg.sh`):** Removed temporary `build/` staging products and unregistered `dist/GlassPad.app` from LaunchServices after packaging so Spotlight and macOS's Apps menu resolve strictly to `/Applications/GlassPad.app`.
-- **Contiguous Version & Changelog Alignment (`WhatsNewSheet`, `CHANGELOG.md`, `README.md`):** Separated Builds 15 (`1.2.2`), 16 (`1.3.0`), and 17 (`1.3.1`) into an unbroken `1...17` release timeline across in-app Release Notes, documentation, and GitHub Releases.
+- **Contiguous Version & Changelog Documentation (`WhatsNewSheet`, `CHANGELOG.md`, `README.md`):** Separated Builds 15 (`1.2.2`), 16 (`1.3.0` documented during the `v1.2.2` → `v1.3.1` transition rather than tagged separately on GitHub), and 17 (`1.3.1`) into an unbroken `1...17` release history across in-app Release Notes and documentation.
 
 ---
 

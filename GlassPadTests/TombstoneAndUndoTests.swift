@@ -105,4 +105,48 @@ final class TombstoneAndUndoTests: XCTestCase {
         XCTAssertTrue(store.redo())
         XCTAssertEqual(store.entries.filter(\.isFolder).count, 1)
     }
+
+    func testColdLaunchTombstonePreservesMissingAndUnmountedExternalApps() async throws {
+        let stateURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GlassPadColdTombstone-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: stateURL) }
+
+        let localApp = makeApp(id: "com.example.local", name: "Local")
+        let updatingApp = makeApp(id: "com.example.updating", name: "Updating")
+        let extApp = AppItem(
+            id: "com.example.external",
+            bundleIdentifier: "com.example.external",
+            name: "ExternalTool",
+            localizedName: "ExternalTool",
+            bundleURL: URL(fileURLWithPath: "/Volumes/UnmountedSSD-\(UUID().uuidString)/ExternalTool.app"),
+            category: .developerTools,
+            addedDate: Date(),
+            version: "1.0",
+            isSystemApp: false,
+            lastModified: Date()
+        )
+
+        let firstStore = GlassPadStore(
+            discoveryService: AppDiscoveryService(),
+            persistenceService: PersistenceService(stateFileURL: stateURL),
+            iconCacheService: IconCacheService()
+        )
+        firstStore.reconcileDiscoveredApps([localApp, updatingApp, extApp])
+        await firstStore.flushPendingSave()
+
+        // Cold launch into a brand-new GlassPadStore where appsByID begins empty
+        let coldStore = GlassPadStore(
+            discoveryService: AppDiscoveryService(),
+            persistenceService: PersistenceService(stateFileURL: stateURL),
+            iconCacheService: IconCacheService()
+        )
+        let loaded = await PersistenceService(stateFileURL: stateURL).loadState()
+        coldStore.applyLoadedState(loaded)
+        coldStore.reconcileDiscoveredApps([localApp])
+
+        XCTAssertTrue(coldStore.tombstones.contains(where: { $0.appID == updatingApp.id }))
+        XCTAssertTrue(coldStore.tombstones.contains(where: { $0.appID == extApp.id }))
+        XCTAssertEqual(coldStore.appsByID[extApp.id]?.isUnmountedVolume, true)
+        XCTAssertTrue(coldStore.entries.contains(where: { $0.appID == extApp.id }))
+    }
 }

@@ -12,6 +12,13 @@ final class AppIntentBridge {
     var onSetPresentationMode: (@MainActor (PresentationMode?) -> Void)?
 
     private init() {}
+
+    func waitForReady(timeoutMs: Int = 1500) async {
+        let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
+        while onToggle == nil && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+    }
 }
 
 enum IntentPresentationOption: String, AppEnum {
@@ -51,10 +58,11 @@ enum IntentGlassEraOption: String, AppEnum {
 struct ToggleGlassPadIntent: AppIntent {
     static let title: LocalizedStringResource = "Toggle GlassPad"
     static let description = IntentDescription("Opens or closes the GlassPad application launcher.")
-    static let openAppWhenRun = false
+    static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await AppIntentBridge.shared.waitForReady()
         AppIntentBridge.shared.onToggle?()
         return .result()
     }
@@ -63,13 +71,14 @@ struct ToggleGlassPadIntent: AppIntent {
 struct OpenGlassPadSpaceIntent: AppIntent {
     static let title: LocalizedStringResource = "Open GlassPad to Space"
     static let description = IntentDescription("Opens GlassPad and switches directly to a named Workspace.")
-    static let openAppWhenRun = false
+    static let openAppWhenRun = true
 
     @Parameter(title: "Space Name")
     var spaceName: String
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await AppIntentBridge.shared.waitForReady()
         AppIntentBridge.shared.onOpenTarget?(spaceName, nil, nil)
         return .result()
     }
@@ -78,7 +87,7 @@ struct OpenGlassPadSpaceIntent: AppIntent {
 struct OpenGlassPadCategoryIntent: AppIntent {
     static let title: LocalizedStringResource = "Open GlassPad Category or Folder"
     static let description = IntentDescription("Opens GlassPad filtered to a specific category or folder.")
-    static let openAppWhenRun = false
+    static let openAppWhenRun = true
 
     @Parameter(title: "Category Name")
     var categoryName: String?
@@ -88,6 +97,7 @@ struct OpenGlassPadCategoryIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await AppIntentBridge.shared.waitForReady()
         AppIntentBridge.shared.onOpenTarget?(nil, categoryName, folderName)
         return .result()
     }
@@ -96,13 +106,14 @@ struct OpenGlassPadCategoryIntent: AppIntent {
 struct SwitchGlassEraIntent: AppIntent {
     static let title: LocalizedStringResource = "Switch Liquid Glass Era"
     static let description = IntentDescription("Changes GlassPad's active Liquid Glass preset.")
-    static let openAppWhenRun = false
+    static let openAppWhenRun = true
 
     @Parameter(title: "Glass Era")
     var era: IntentGlassEraOption
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await AppIntentBridge.shared.waitForReady()
         AppIntentBridge.shared.onSwitchEra?(era.modelEra)
         return .result()
     }
@@ -111,13 +122,14 @@ struct SwitchGlassEraIntent: AppIntent {
 struct TogglePresentationModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Switch GlassPad Window Mode"
     static let description = IntentDescription("Switches GlassPad between Floating Window and Fullscreen Overlay.")
-    static let openAppWhenRun = false
+    static let openAppWhenRun = true
 
     @Parameter(title: "Mode", default: .toggle)
     var mode: IntentPresentationOption
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        await AppIntentBridge.shared.waitForReady()
         let mapped: PresentationMode? = {
             switch mode {
             case .toggle: return nil

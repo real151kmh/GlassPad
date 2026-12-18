@@ -21,8 +21,13 @@ struct AppUninstallPlan: Equatable, Sendable {
 /// Safely discovers `~/Library` leftovers and moves selected app artifacts to macOS Trash via `NSWorkspace.recycle`.
 enum AppUninstallerService {
     private static let genericAppNames: Set<String> = [
-        "apps", "mail", "notes", "books", "home", "news", "maps",
+        "app", "apps", "mail", "notes", "books", "home", "news", "maps",
         "clock", "music", "photos", "videos", "games", "tools", "utilities",
+        "files", "cloud", "drive", "store", "player", "reader", "editor", "viewer",
+        "helper", "launcher", "manager", "monitor", "preview", "search",
+        "settings", "system", "update", "updater", "backup", "calendar",
+        "contacts", "messages", "weather", "stocks", "camera", "studio",
+        "server", "client", "browser", "terminal", "console",
     ]
 
     private static let librarySearchRoots: [(folder: String, category: String, allowNameMatch: Bool)] = [
@@ -74,7 +79,7 @@ enum AppUninstallerService {
         let bundleLower = app.bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let rawName = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let nameLower = rawName.lowercased()
-        let allowExactName = nameLower.count >= 4 && !genericAppNames.contains(nameLower)
+        let allowExactName = nameLower.count >= 5 && !genericAppNames.contains(nameLower)
 
         var discovered: [UninstallRelatedItem] = []
         var seenPaths: Set<String> = []
@@ -117,7 +122,7 @@ enum AppUninstallerService {
                         url: resolved,
                         category: rootSpec.category,
                         sizeBytes: bytes,
-                        isSelected: true
+                        isSelected: matchesBundleID
                     )
                 )
             }

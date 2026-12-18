@@ -4,10 +4,15 @@ import Foundation
 struct ParsedSearchQuery: Equatable, Sendable {
     var freeText: String
     var onlyRunning: Bool = false
-    var includeHidden: Bool = false
+    var onlyHidden: Bool = false
     var onlyWebApps: Bool = false
     var categoryFilter: String?
     var architectureFilter: AppArchitecture?
+
+    var includeHidden: Bool {
+        get { onlyHidden }
+        set { onlyHidden = newValue }
+    }
 
     static func parse(_ rawQuery: String) -> ParsedSearchQuery {
         var parsed = ParsedSearchQuery(freeText: "")
@@ -20,7 +25,7 @@ struct ParsedSearchQuery: Equatable, Sendable {
             if lower == "run:" || lower == "running:" {
                 parsed.onlyRunning = true
             } else if lower == "hidden:" {
-                parsed.includeHidden = true
+                parsed.onlyHidden = true
             } else if lower == "web:" || lower == "webapp:" {
                 parsed.onlyWebApps = true
             } else if lower.hasPrefix("cat:") {
@@ -50,7 +55,7 @@ struct ParsedSearchQuery: Equatable, Sendable {
     }
 
     var hasActivePowerFilters: Bool {
-        onlyRunning || includeHidden || onlyWebApps || categoryFilter != nil || architectureFilter != nil
+        onlyRunning || onlyHidden || onlyWebApps || categoryFilter != nil || architectureFilter != nil
     }
 }
 
@@ -141,12 +146,12 @@ struct FuzzySearchEngine: Sendable {
             return []
         }
 
-        let showHidden = peekHidden || parsed.includeHidden
+        let showHidden = peekHidden || parsed.onlyHidden
         let filteredApps = apps.filter { app in
             if !showHidden && hiddenAppIDs.contains(app.id) {
                 return false
             }
-            if parsed.includeHidden && !hiddenAppIDs.contains(app.id) {
+            if parsed.onlyHidden && !hiddenAppIDs.contains(app.id) {
                 return false
             }
             if parsed.onlyRunning && !runningBundleIDs.contains(app.bundleIdentifier) {
@@ -439,24 +444,27 @@ struct FuzzySearchEngine: Sendable {
         if n == 0 { return m }
         if abs(m - n) > 3 { return abs(m - n) }
 
-        var dp = Array(repeating: Array(repeating: 0, count: n + 1), count: m + 1)
-        for i in 0...m { dp[i][0] = i }
-        for j in 0...n { dp[0][j] = j }
+        var prevPrev = Array(repeating: 0, count: n + 1)
+        var prev = Array(0...n)
+        var curr = Array(repeating: 0, count: n + 1)
 
         for i in 1...m {
+            curr[0] = i
             for j in 1...n {
                 let cost = a[i - 1] == b[j - 1] ? 0 : 1
                 var best = min(
-                    dp[i - 1][j] + 1,
-                    min(dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
+                    prev[j] + 1,
+                    min(curr[j - 1] + 1, prev[j - 1] + cost)
                 )
                 if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                    best = min(best, dp[i - 2][j - 2] + cost)
+                    best = min(best, prevPrev[j - 2] + cost)
                 }
-                dp[i][j] = best
+                curr[j] = best
             }
+            swap(&prevPrev, &prev)
+            swap(&prev, &curr)
         }
-        return dp[m][n]
+        return prev[n]
     }
 
     private func normalize(_ input: String) -> String {

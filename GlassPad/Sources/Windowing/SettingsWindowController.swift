@@ -85,18 +85,19 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         let state = launcherStateProvider()
         let created = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 820, height: 660),
+            contentRect: NSRect(x: 0, y: 0, width: 880, height: 660),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         created.title = "GlassPad Settings"
         created.titlebarAppearsTransparent = false
+        created.titleVisibility = .hidden
         created.toolbarStyle = .unified
-        created.minSize = NSSize(width: 780, height: 580)
+        created.minSize = NSSize(width: 840, height: 580)
         created.isReleasedWhenClosed = false
         created.contentViewController = hostingController
-        created.setContentSize(NSSize(width: 820, height: 660))
+        created.setContentSize(NSSize(width: 880, height: 660))
         created.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         created.delegate = self
 

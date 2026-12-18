@@ -96,13 +96,55 @@ enum DockShortcutManager {
         let parentDir = targetURL.deletingLastPathComponent()
         try fm.createDirectory(at: parentDir, withIntermediateDirectories: true)
 
-        if fm.fileExists(atPath: targetURL.path) {
-            try fm.removeItem(at: targetURL)
+        let stagingURL = parentDir.appendingPathComponent(".\(targetURL.lastPathComponent).staging-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            if fm.fileExists(atPath: stagingURL.path) {
+                try? fm.removeItem(at: stagingURL)
+            }
         }
+        try fm.copyItem(at: templateURL, to: stagingURL)
 
-        try fm.copyItem(at: templateURL, to: targetURL)
+        if fm.fileExists(atPath: targetURL.path) {
+            let backupURL = parentDir.appendingPathComponent(".\(targetURL.lastPathComponent).backup-\(UUID().uuidString)", isDirectory: true)
+            try fm.moveItem(at: targetURL, to: backupURL)
+            do {
+                try fm.moveItem(at: stagingURL, to: targetURL)
+                try? fm.removeItem(at: backupURL)
+            } catch {
+                if !fm.fileExists(atPath: targetURL.path), fm.fileExists(atPath: backupURL.path) {
+                    try? fm.moveItem(at: backupURL, to: targetURL)
+                }
+                throw error
+            }
+        } else {
+            try fm.moveItem(at: stagingURL, to: targetURL)
+        }
         try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: targetURL.path)
         return targetURL
+    }
+
+    static func currentMainAppBundleURL(mainBundle: Bundle = .main) -> URL {
+        let fm = FileManager.default
+        let directURL = mainBundle.bundleURL.standardizedFileURL
+        if fm.fileExists(atPath: directURL.path) {
+            return directURL
+        }
+        let targetBundleID = mainBundle.bundleIdentifier ?? "com.151kmh.GlassPad"
+        let userApps = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
+        let candidates = [
+            URL(fileURLWithPath: "/Applications/\(settingsAppFilename)", isDirectory: true),
+            URL(fileURLWithPath: "/Applications/\(standardAppFilename)", isDirectory: true),
+            userApps.appendingPathComponent(settingsAppFilename, isDirectory: true),
+            userApps.appendingPathComponent(standardAppFilename, isDirectory: true),
+        ]
+        for url in candidates where fm.fileExists(atPath: url.path) {
+            let plistURL = url.appendingPathComponent("Contents/Info.plist", isDirectory: false)
+            if let dict = NSDictionary(contentsOf: plistURL),
+               (dict["CFBundleIdentifier"] as? String) == targetBundleID {
+                return url
+            }
+        }
+        return directURL
     }
 
     static func removeShortcut(at url: URL) throws {

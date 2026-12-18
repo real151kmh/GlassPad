@@ -28,12 +28,24 @@ struct WhatsNewSheet: View {
     @State private var selectedScope: Scope = .highlights
 
     private enum Scope: String, CaseIterable, Identifiable {
-        case highlights = "1.3.8 Highlights"
-        case fullHistory = "Full History (0.1 → 1.3)"
+        case highlights = "1.4.0 Highlights"
+        case fullHistory = "Full History (0.1 → 1.4)"
         var id: String { rawValue }
     }
 
     static let fullChangelog: [ChangelogRelease] = [
+        ChangelogRelease(
+            version: "1.4.0",
+            build: 25,
+            title: "Audit Hardening, Bug Fixes, True LRU Cache & UI Polish",
+            channel: .stable,
+            summary: "Major quality, security, and performance release fixing subfolder sorting, Clear Glass styling, drag gutters, cold-launch tombstones, and Settings titlebar layout while removing legacy dead code.",
+            changes: [
+                "Fixed nested subfolder Sort Folder A–Z, added interactive multi-app New Subfolder picker sheet, enabled side/bottom window drag gutters above the scroll grid, honored true Clear Glass NSGlassEffectView styling, fixed DisplayLink ease-in math, preserved cold-launch tombstones via knownAppsByID, fixed drag watchdog/edge-scroll behavior in Settings Preview, and auto-prompted What's New on upgrades.",
+                "Hardened backup import validation (symlink canonicalization, Backdrops directory containment, blocked script extensions on pinned files, Dock shortcut validation), made Dock shortcut install atomic, resolved live bundle renames in relaunch/reveal, upgraded Lock Screen & Empty Trash quick commands, and tightened Uninstaller name-match heuristics.",
+                "Removed unused private MultitouchSupport/PalmClassifier files and dead 3-finger/no-op stubs, upgraded IconCacheService to a unified O(1) cost-aware LRU cache, replaced 2D DP arrays in FuzzySearchEngine with rolling 1D rows, and expanded Settings width to prevent titlebar truncation."
+            ]
+        ),
         ChangelogRelease(
             version: "1.3.8",
             build: 24,
@@ -343,17 +355,17 @@ struct WhatsNewSheet: View {
     ]
 
     private let highlights: [(symbol: String, title: String, detail: String)] = [
-        ("sparkles.rectangle.stack", "Low-GPU Liquid Glass & Corner Polish", "Single-pass `NSGlassEffectView` with unclipped corner rims, `LazyVGrid` virtualization, and isolated visibility updates."),
-        ("battery.75percent", "Flicker-Free 60 fps Battery Saver", "True `<= 60 fps` scrolling (`Scroll60HzAccumulator`), opaque fullscreen backing, and smooth 60 fps layer opacity fades."),
-        ("hand.draw", "Dynamic Reversible Pinch & Split Controls", "Pinch in to open and spread back out in one continuous motion, with independent 3, 4, and 5-finger close toggles."),
-        ("slider.horizontal.3", "Switchable Simple & Advanced Settings", "Switch cleanly between focused everyday controls and granular customization without clutter or overlapping z-order."),
-        ("dock.rectangle", "Dot-Less Dock Shortcut & Separate Mode", "Pin `GlassPad Launcher.app` with zero running dot while keeping DMG installs named `GlassPad.app` until Separate Mode renames post-install."),
-        ("lock.shield", "100% Local & Private", "Zero network entitlements, zero telemetry, safe `NSWorkspace` launching, Undo/Redo (⌘Z), and Spotlight-clean `/Applications` packaging."),
+        ("sparkles.rectangle.stack", "True Clear Glass & Unblocked Drag Gutters", "Applies genuine `.clear` vs `.regular` `NSGlassEffectView` styling with tuned contrast and lets you drag floating windows cleanly from the side and bottom chrome."),
+        ("folder.badge.plus", "Nested Subfolder Picker & Reliable Sorting", "Choose exact apps when creating nested subfolders, sort both top-level folders and subfolders A–Z, and keep cold-launch tombstones intact for unmounted drives."),
+        ("hand.draw", "Streamlined 4- & 5-Finger Trackpad Gestures", "Zero private frameworks—clean outer-edge palm filtering and direct touch analysis without dead contact-area overhead."),
+        ("lock.shield", "Hardened Validation & Quick Commands", "Canonical symlink checks, Backdrops containment, script-safe pinned item guards, atomic Dock shortcut installs, immediate `⌃⌘Q` lock, and multi-volume Trash cleanup."),
+        ("memorychip", "Unified O(1) LRU Cache & Rolling Search", "Consolidated `SendableCGImageCache` enforces count and byte-cost budgets in O(1), paired with allocation-light rolling-row fuzzy matching."),
+        ("gearshape.2", "Wider Settings Chrome & Automatic What's New", "Unclipped unified Settings toolbar titles (`Gestures & Shortcuts`), flexible Setup Wizard sizing, and automatic release notes on version upgrades."),
     ]
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.8"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "24"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {

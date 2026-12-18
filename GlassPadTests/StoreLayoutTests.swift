@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import GlassPad
 
@@ -236,5 +237,61 @@ final class StoreLayoutTests: XCTestCase {
         XCTAssertGreaterThan(m2.miniSize, m4.miniSize)
         XCTAssertGreaterThan(m4.miniSize, m6.miniSize)
         XCTAssertGreaterThan(m6.miniSize, m9.miniSize)
+    }
+
+    func testDragWatchdogWaitsWhileMouseHeldAndIconCacheLRUEviction() async throws {
+        // 1. Watchdog preserves active drag while mouse button remains down and rolls back only after release
+        let store = makeIsolatedStore()
+        store.reconcileDiscoveredApps(makeSampleApps())
+        let coordinator = DragCoordinator()
+        coordinator.watchdogTimeoutSeconds = 0.05
+        let mouseState = OSAllocatedUnfairLock(initialState: true)
+        coordinator.isPrimaryMouseButtonDown = { mouseState.withLock { $0 } }
+
+        coordinator.beginRootDrag(entry: .app("com.app.one"), store: store)
+        try await Task.sleep(for: .milliseconds(90))
+        XCTAssertTrue(coordinator.isDragging)
+
+        mouseState.withLock { $0 = false }
+        try await Task.sleep(for: .milliseconds(90))
+        XCTAssertFalse(coordinator.isDragging)
+
+        // 2. IconCacheService enforces true LRU eviction (hit promotes item so oldest unaccessed is evicted)
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GlassPadLRUTest-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let cache = IconCacheService(cacheRootDirectory: tempDir, customIconsDirectory: tempDir, memoryCountLimit: 8, memoryCostLimitBytes: 128 * 1024 * 1024)
+        let appA = makeSampleApps()[0]
+        let optsA = IconRenderOptions(pixelSize: 64, backingScale: 1.0, customOverride: .sfSymbol(name: "star.fill", symbolColor: .defaultOcean, backgroundColor: .slateGraphite))
+        var apps: [AppItem] = [appA]
+        for idx in 1...8 {
+            let item = AppItem(
+                id: "com.lru.app\(idx)",
+                bundleIdentifier: "com.lru.app\(idx)",
+                name: "LRU\(idx)",
+                localizedName: "LRU\(idx)",
+                bundleURL: URL(fileURLWithPath: "/System/Applications/Calculator.app"),
+                category: .utilities,
+                addedDate: Date(),
+                version: "1.0",
+                isSystemApp: true,
+                lastModified: Date(timeIntervalSince1970: Double(1_700_000_000 + idx))
+            )
+            apps.append(item)
+        }
+        _ = await cache.icon(for: apps[0], options: optsA)
+        for idx in 1...7 {
+            _ = await cache.icon(for: apps[idx], options: optsA)
+        }
+        // Touch apps[0] (LRU before hit) so apps[1] becomes the least-recently-used entry
+        XCTAssertNotNil(cache.cachedIcon(for: apps[0], options: optsA))
+        _ = await cache.icon(for: apps[8], options: optsA)
+
+        let cacheCount = await cache.memoryCacheCount()
+        XCTAssertEqual(cacheCount, 8)
+        XCTAssertNotNil(cache.cachedIcon(for: apps[0], options: optsA))
+        XCTAssertNil(cache.cachedIcon(for: apps[1], options: optsA))
     }
 }

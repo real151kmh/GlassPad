@@ -154,7 +154,7 @@ struct SettingsView: View {
                 }
                 .background(.bar)
             }
-            .navigationSplitViewColumnWidth(min: 196, ideal: 212, max: 240)
+            .navigationSplitViewColumnWidth(min: 188, ideal: 204, max: 224)
             .onAppear {
                 selectedTab = Self.mappedDestination(from: selectedTab, to: settingsMode)
             }
@@ -191,6 +191,13 @@ struct SettingsView: View {
             }
             .navigationTitle(selectedTab.title)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(selectedTab.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         onOpenLauncher()
@@ -204,6 +211,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .navigationSplitViewStyle(.balanced)
     }
 
     private func postBanner(_ message: String, isError: Bool) {

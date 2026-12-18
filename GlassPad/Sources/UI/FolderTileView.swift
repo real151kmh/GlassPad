@@ -158,7 +158,6 @@ struct FolderTileView: View, Equatable {
                     .truncationMode(.tail)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: max(92, max(style.tileWidth - 8, tileSize + 24)))
-                    .tileLabelShadow(isFullscreen: style.isFullscreen, isDark: isDark)
             }
 
             if style.showRunningIndicators {
@@ -309,7 +308,6 @@ struct SmartFolderTileView: View, Equatable {
                     .lineLimit(style.labelLineLimit)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: max(92, max(style.tileWidth - 8, tileSize + 24)))
-                    .tileLabelShadow(isFullscreen: style.isFullscreen, isDark: isDark)
             }
 
             if style.showRunningIndicators {
@@ -429,7 +427,6 @@ struct PinnedItemTileView: View, Equatable {
                     .lineLimit(style.labelLineLimit)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: max(92, max(style.tileWidth - 8, iconSize + 24)))
-                    .tileLabelShadow(isFullscreen: style.isFullscreen, isDark: isDark)
             }
 
             if style.showRunningIndicators {

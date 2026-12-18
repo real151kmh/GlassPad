@@ -80,33 +80,7 @@ struct LauncherRootView: View {
                     )
                     .frame(height: 68)
 
-                    HStack(spacing: 0) {
-                        WindowDragHandle(
-                            onDoubleClick: onRequestCenterWindow,
-                            onDragBegan: onWindowDragBegan,
-                            onDragMoved: onWindowDragMoved,
-                            onDragEnded: onWindowDragEnded
-                        )
-                        .frame(width: 24)
-
-                        Spacer(minLength: 0)
-
-                        WindowDragHandle(
-                            onDoubleClick: onRequestCenterWindow,
-                            onDragBegan: onWindowDragBegan,
-                            onDragMoved: onWindowDragMoved,
-                            onDragEnded: onWindowDragEnded
-                        )
-                        .frame(width: 24)
-                    }
-
-                    WindowDragHandle(
-                        onDoubleClick: onRequestCenterWindow,
-                        onDragBegan: onWindowDragBegan,
-                        onDragMoved: onWindowDragMoved,
-                        onDragEnded: onWindowDragEnded
-                    )
-                    .frame(height: 12)
+                    Spacer(minLength: 0)
                 }
             }
 
@@ -220,6 +194,43 @@ struct LauncherRootView: View {
                 }
             }
             .padding(.bottom, store.preferences.presentationMode == .fullscreen ? 16 : 12)
+            .overlay {
+                if store.preferences.presentationMode == .floating
+                    && store.openFolder == nil
+                    && store.openSmartFolder == nil
+                    && !dragCoordinator.isDragging {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 0) {
+                            WindowDragHandle(
+                                onDoubleClick: onRequestCenterWindow,
+                                onDragBegan: onWindowDragBegan,
+                                onDragMoved: onWindowDragMoved,
+                                onDragEnded: onWindowDragEnded
+                            )
+                            .frame(width: 16)
+
+                            Spacer(minLength: 0)
+
+                            WindowDragHandle(
+                                onDoubleClick: onRequestCenterWindow,
+                                onDragBegan: onWindowDragBegan,
+                                onDragMoved: onWindowDragMoved,
+                                onDragEnded: onWindowDragEnded
+                            )
+                            .frame(width: 16)
+                        }
+                        .padding(.top, 68)
+
+                        WindowDragHandle(
+                            onDoubleClick: onRequestCenterWindow,
+                            onDragBegan: onWindowDragBegan,
+                            onDragMoved: onWindowDragMoved,
+                            onDragEnded: onWindowDragEnded
+                        )
+                        .frame(height: 12)
+                    }
+                }
+            }
 
             if store.openFolder != nil || store.openSmartFolder != nil {
                 Color.black.opacity(0.30)

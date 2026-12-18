@@ -42,60 +42,157 @@ struct IconRenderOptions: Hashable, Sendable {
 /// Asynchronous, two-tier (lock-free fast memory + disk PNG) icon cache rendering exact Retina bitmaps off the main thread.
 actor IconCacheService {
     private final class SendableCGImageCache: Sendable {
-        private struct State {
-            var map: [String: CGImage] = [:]
-            var insertionOrder: [String] = []
+        private struct Slot: Sendable {
+            var key: String
+            var image: CGImage?
+            var cost: Int
+            var prev: Int
+            var next: Int
+        }
+
+        private struct State: Sendable {
+            var slots: [Slot] = []
+            var map: [String: Int] = [:]
+            var freeList: [Int] = []
+            var head: Int = -1
+            var tail: Int = -1
+            var totalCost: Int = 0
         }
 
         private let countLimit: Int
+        private let totalCostLimit: Int
         private let state = OSAllocatedUnfairLock<State>(initialState: State())
 
-        init(countLimit: Int, totalCostLimit _: Int) {
-            self.countLimit = max(64, countLimit)
+        init(countLimit: Int, totalCostLimit: Int) {
+            self.countLimit = max(8, countLimit)
+            self.totalCostLimit = max(0, totalCostLimit)
+        }
+
+        var count: Int {
+            state.withLock { $0.map.count }
+        }
+
+        var currentCostBytes: Int {
+            state.withLock { $0.totalCost }
         }
 
         func object(forKey key: String) -> CGImage? {
-            state.withLock { $0.map[key] }
+            state.withLock { st in
+                guard let idx = st.map[key], let image = st.slots[idx].image else {
+                    return nil
+                }
+                if st.head != idx {
+                    Self.detach(idx, state: &st)
+                    Self.pushFront(idx, state: &st)
+                }
+                return image
+            }
         }
 
         func setObject(_ image: CGImage, forKey key: String) {
+            let cost = max(1, image.bytesPerRow * image.height)
             state.withLock { st in
-                let isNew = st.map[key] == nil
-                st.map[key] = image
-                if isNew {
-                    st.insertionOrder.append(key)
-                    while st.insertionOrder.count > countLimit {
-                        let oldest = st.insertionOrder.removeFirst()
-                        st.map.removeValue(forKey: oldest)
+                if let existingIdx = st.map[key] {
+                    st.totalCost += cost - st.slots[existingIdx].cost
+                    st.slots[existingIdx].image = image
+                    st.slots[existingIdx].cost = cost
+                    if st.head != existingIdx {
+                        Self.detach(existingIdx, state: &st)
+                        Self.pushFront(existingIdx, state: &st)
                     }
+                } else {
+                    let newIdx: Int
+                    if let reused = st.freeList.popLast() {
+                        newIdx = reused
+                        st.slots[newIdx] = Slot(key: key, image: image, cost: cost, prev: -1, next: -1)
+                    } else {
+                        newIdx = st.slots.count
+                        st.slots.append(Slot(key: key, image: image, cost: cost, prev: -1, next: -1))
+                    }
+                    st.map[key] = newIdx
+                    st.totalCost += cost
+                    Self.pushFront(newIdx, state: &st)
+                }
+
+                while st.tail != -1 && (
+                    st.map.count > countLimit || (totalCostLimit > 0 && st.totalCost > totalCostLimit && st.map.count > 1)
+                ) {
+                    let lruIdx = st.tail
+                    let lruKey = st.slots[lruIdx].key
+                    st.totalCost -= st.slots[lruIdx].cost
+                    Self.detach(lruIdx, state: &st)
+                    st.map.removeValue(forKey: lruKey)
+                    st.slots[lruIdx].key = ""
+                    st.slots[lruIdx].image = nil
+                    st.slots[lruIdx].cost = 0
+                    st.freeList.append(lruIdx)
                 }
             }
         }
 
-        func removeAllObjects() {
+        @discardableResult
+        func removeAllObjects() -> Int {
             state.withLock { st in
+                let evicted = st.map.count
+                st.slots.removeAll(keepingCapacity: false)
                 st.map.removeAll(keepingCapacity: false)
-                st.insertionOrder.removeAll(keepingCapacity: false)
+                st.freeList.removeAll(keepingCapacity: false)
+                st.head = -1
+                st.tail = -1
+                st.totalCost = 0
+                return evicted
+            }
+        }
+
+        private static func detach(_ idx: Int, state st: inout State) {
+            let prev = st.slots[idx].prev
+            let next = st.slots[idx].next
+            if prev != -1 {
+                st.slots[prev].next = next
+            } else {
+                st.head = next
+            }
+            if next != -1 {
+                st.slots[next].prev = prev
+            } else {
+                st.tail = prev
+            }
+            st.slots[idx].prev = -1
+            st.slots[idx].next = -1
+        }
+
+        private static func pushFront(_ idx: Int, state st: inout State) {
+            st.slots[idx].prev = -1
+            st.slots[idx].next = st.head
+            if st.head != -1 {
+                st.slots[st.head].prev = idx
+            }
+            st.head = idx
+            if st.tail == -1 {
+                st.tail = idx
             }
         }
     }
 
     private nonisolated static let nativeBitmapInfo: UInt32 = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
 
-    private let memoryCapacity = 500
     private let maxDiskBytes: UInt64 = 96 * 1024 * 1024
     private let maxCustomIconInputBytes = 10 * 1024 * 1024
     private var writesSinceLastPrune = 0
 
-    private let fastCache = SendableCGImageCache(countLimit: 600, totalCostLimit: 128 * 1024 * 1024)
-    private var memoryCache: [String: CGImage] = [:]
-    private var lruOrder: [String] = []
+    private let fastCache: SendableCGImageCache
     private(set) var lastTrimDate: Date?
     private let diskDirectory: URL
     private let customIconsDirectory: URL
     private let fileManager = FileManager.default
 
-    init(cacheRootDirectory: URL? = nil, customIconsDirectory: URL? = nil) {
+    init(
+        cacheRootDirectory: URL? = nil,
+        customIconsDirectory: URL? = nil,
+        memoryCountLimit: Int = 500,
+        memoryCostLimitBytes: Int = 128 * 1024 * 1024
+    ) {
+        self.fastCache = SendableCGImageCache(countLimit: memoryCountLimit, totalCostLimit: memoryCostLimitBytes)
         let fm = FileManager.default
         if let cacheRootDirectory {
             self.diskDirectory = cacheRootDirectory
@@ -131,7 +228,7 @@ actor IconCacheService {
     }
 
     func hasWarmedIcons() -> Bool {
-        !memoryCache.isEmpty
+        fastCache.count > 0
     }
 
     /// Pre-renders visible app icons into `fastCache` and disk PNGs off the main thread.
@@ -147,7 +244,7 @@ actor IconCacheService {
             if fastCache.object(forKey: Self.memoryCacheKey(for: app, options: opts)) == nil {
                 _ = icon(for: app, options: opts)
                 renderedCount += 1
-                if renderedCount % 6 == 0 {
+                if renderedCount % 4 == 0 {
                     await Task.yield()
                 }
             }
@@ -166,19 +263,13 @@ actor IconCacheService {
             return fast
         }
 
-        if let mem = memoryCache[memKey] {
-            fastCache.setObject(mem, forKey: memKey)
-            touchLRU(memKey)
-            return mem
-        }
-
         let diskKey = Self.diskCacheKey(for: app, options: options)
         let diskURL = diskDirectory.appendingPathComponent("\(diskKey).png", isDirectory: false)
         if let diskImage = loadPNGFromDisk(at: diskURL), diskImage.width > 0, diskImage.height > 0 {
             let exact = (diskImage.width == options.pixelSize && diskImage.height == options.pixelSize)
                 ? diskImage
                 : (normalizeToSRGB(diskImage, size: options.pixelSize) ?? diskImage)
-            storeInMemory(exact, forKey: memKey)
+            fastCache.setObject(exact, forKey: memKey)
             return exact
         }
 
@@ -189,7 +280,7 @@ actor IconCacheService {
         }
 
         let finalImage = applyAppearanceTreatment(to: baseImage, options: options) ?? baseImage
-        storeInMemory(finalImage, forKey: memKey)
+        fastCache.setObject(finalImage, forKey: memKey)
         savePNGToDisk(finalImage, at: diskURL)
         writesSinceLastPrune += 1
         if writesSinceLastPrune >= 32 {
@@ -205,15 +296,10 @@ actor IconCacheService {
         if let fast = fastCache.object(forKey: key) {
             return fast
         }
-        if let mem = memoryCache[key] {
-            fastCache.setObject(mem, forKey: key)
-            touchLRU(key)
-            return mem
-        }
 
         if let path = item.targetPath, fileManager.fileExists(atPath: path) {
             if let img = Self.extractIconCGImage(forFileAt: URL(fileURLWithPath: path), pixelSize: pixelSize, backingScale: 2.0) {
-                storeInMemory(img, forKey: key)
+                fastCache.setObject(img, forKey: key)
                 return img
             }
         }
@@ -225,7 +311,7 @@ actor IconCacheService {
             backgroundColor: bg,
             pixelSize: pixelSize
         ) {
-            storeInMemory(generated, forKey: key)
+            fastCache.setObject(generated, forKey: key)
             return generated
         }
         return nil
@@ -234,16 +320,17 @@ actor IconCacheService {
     /// Sheds decoded in-memory `CGImage`s when GlassPad is idle while preserving disk PNGs.
     @discardableResult
     func trimMemoryCache() -> Int {
-        let evictedCount = memoryCache.count
-        fastCache.removeAllObjects()
-        memoryCache.removeAll(keepingCapacity: false)
-        lruOrder.removeAll(keepingCapacity: false)
+        let evictedCount = fastCache.removeAllObjects()
         lastTrimDate = Date()
         return evictedCount
     }
 
     func memoryCacheCount() -> Int {
-        memoryCache.count
+        fastCache.count
+    }
+
+    func memoryCacheCostBytes() -> Int {
+        fastCache.currentCostBytes
     }
 
     /// Validates and imports a user-chosen `.png`, `.icns`, `.jpg`, or `.tiff` icon into GlassPad's local store.
@@ -285,8 +372,6 @@ actor IconCacheService {
 
     func clearCache() {
         fastCache.removeAllObjects()
-        memoryCache.removeAll()
-        lruOrder.removeAll()
         guard let files = try? fileManager.contentsOfDirectory(at: diskDirectory, includingPropertiesForKeys: nil) else {
             return
         }
@@ -316,7 +401,7 @@ actor IconCacheService {
 
     private nonisolated static func memoryCacheKey(for app: AppItem, options: IconRenderOptions) -> String {
         let stamp = Int64(app.lastModified.timeIntervalSince1970)
-        return "\(app.id)|\(stamp)|\(options.cacheSignature)"
+        return "\(app.id)|\(app.bundleURL.path)|\(stamp)|\(options.cacheSignature)"
     }
 
     private nonisolated static func diskCacheKey(for app: AppItem, options: IconRenderOptions) -> String {
@@ -328,24 +413,6 @@ actor IconCacheService {
 
     private nonisolated static func pinnedCacheKey(for item: PinnedItem, pixelSize: Int) -> String {
         "pinned-\(item.id.uuidString)-\(item.kind.rawValue)-\(item.symbolName)-\(pixelSize)"
-    }
-
-    private func touchLRU(_ key: String) {
-        if let idx = lruOrder.firstIndex(of: key) {
-            lruOrder.remove(at: idx)
-        }
-        lruOrder.append(key)
-    }
-
-    private func storeInMemory(_ image: CGImage, forKey key: String) {
-        fastCache.setObject(image, forKey: key)
-        memoryCache[key] = image
-        touchLRU(key)
-
-        while lruOrder.count > memoryCapacity {
-            let evicted = lruOrder.removeFirst()
-            memoryCache.removeValue(forKey: evicted)
-        }
     }
 
     private func loadBaseCGImage(for app: AppItem, options: IconRenderOptions) -> CGImage? {

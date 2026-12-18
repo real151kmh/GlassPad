@@ -8,13 +8,13 @@
 
 Made by **151kmh**
 
-![Version](https://img.shields.io/badge/Version-1.3.8%20(Build%2024)-0A84FF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.4.0%20(Build%2025)-0A84FF?style=flat-square)
 ![Platform](https://img.shields.io/badge/macOS-14.0%2B-1C1C1E?style=flat-square)
 ![Architecture](https://img.shields.io/badge/Universal-arm64%20%2B%20x86__64-30D158?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-FA7343?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Network-Zero%20Entitlements%20%E2%80%A2%20Offline-5E5CE6?style=flat-square)
 
-[Download v1.3.8 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.3.8) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
+[Download v1.4.0 DMG](https://github.com/real151kmh/GlassPad/releases/tag/v1.4.0) · [Features](#features) · [Screenshots](#screenshots) · [Keyboard Shortcuts](#keyboard-shortcuts) · [Version History](CHANGELOG.md) · [Build from Source](#build-test--package)
 
 </div>
 
@@ -78,8 +78,8 @@ Made by **151kmh**
 - **Full Undo / Redo (`⌘Z` / `⇧⌘Z`) & 24h Update Tombstones:** App updates via App Store, Sparkle, or Homebrew Cask preserve exact grid slots, folder memberships, custom names, aliases, and custom icon overrides across temporary removals.
 
 ### Search, Triggers & Automation
-- **Typo-Tolerant Instant Fuzzy Search:** Start typing immediately on open—supports acronyms (`am` → *Activity Monitor*), Latin/Pinyin transliteration matching (for CJK & accented titles), bundle IDs, aliases, optional hidden apps, and prefixes: `run:`, `cat:`, `arch:` (`arm` / `intel`), `web:`, `hidden:`, plus optional macOS System Settings panes and guarded quick commands.
-- **Global Triggers & Dynamic Finger-Tracked Gestures:** Carbon `HotKeyManager` (`⌥Space`, `⇧⌘Space`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes, Hot Corners, and a `CGEventTap` Trackpad Gesture Engine featuring continuous reversible pinch open/close tracking in one motion, separate 3/4/5-finger open and close toggles, Accessibility override, and per-gesture macOS conflict guidance.
+- **Typo-Tolerant Instant Fuzzy Search:** Start typing immediately on open—supports acronyms (`am` → *Activity Monitor*), Latin/Pinyin transliteration matching (for CJK & accented titles), bundle IDs, aliases, prefixes (`run:`, `cat:`, `arch:` `arm`/`intel`, `web:`, plus `hidden:` to filter strictly to hidden apps), an optional Setting in General to include hidden apps in normal search, plus optional macOS System Settings panes and guarded quick commands.
+- **Global Triggers & Dynamic Finger-Tracked Gestures:** Carbon `HotKeyManager` (`⌥Space`, `⇧⌘Space`, or custom ISO-aware shortcut), Menu Bar status item, Dock presence modes, Hot Corners, and a `CGEventTap` Trackpad Gesture Engine featuring continuous reversible pinch open/close tracking in one motion, separate 4- and 5-finger open and close toggles, Accessibility override, and per-gesture macOS conflict guidance.
 - **`AppIntents` & Validated `glasspad://` URLs:** Trigger actions cleanly from Apple Shortcuts or Spotlight:
   - `glasspad://toggle`
   - `glasspad://settings`
@@ -92,7 +92,7 @@ Made by **151kmh**
 
 ## Installation
 
-1. Download **`GlassPad-1.3.8-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.3.8).
+1. Download **`GlassPad-1.4.0-by-151kmh.dmg`** from [Releases](https://github.com/real151kmh/GlassPad/releases/tag/v1.4.0).
 2. Open the `.dmg` and drag **`GlassPad.app`** into **`Applications`**.
 3. Launch GlassPad from **`/Applications/GlassPad.app`**.
    > **First-Launch Note (Ad-Hoc Local Signature):** Release builds are signed locally with an ad-hoc identity and Hardened Runtime unless built with an Apple Developer ID (`SIGN_IDENTITY` / `NOTARY_PROFILE`). If macOS Gatekeeper warns on first launch, right-click `GlassPad.app` → **Open**, or allow it in **System Settings → Privacy & Security**.
@@ -105,7 +105,7 @@ Made by **151kmh**
 | Shortcut | Action |
 | :--- | :--- |
 | `⌥ Space` *(customizable)* | Global show / hide GlassPad |
-| Type anywhere | Instant fuzzy search (`↑` in empty search recalls last query) |
+| Type anywhere | Instant fuzzy search (`⌥ ↑` in empty search recalls last query) |
 | Arrow keys / `Return` | Navigate grid and launch selected app |
 | `⌥ Return` | Launch new instance of selected app |
 | `⌘ Return` | Reveal selected app in Finder |
@@ -133,7 +133,7 @@ Made by **151kmh**
 | **Zero Network Access** | Empty entitlements (`<dict/>`), zero telemetry, zero outbound HTTP/socket calls |
 | **Hardened Runtime** | Enabled across both `GlassPad` and embedded `GlassPadLauncher` targets |
 | **Zero Shell Injection** | Launches apps and shortcuts exclusively via `NSWorkspace` APIs (zero `Process` / `NSTask` calls in app code) |
-| **Input & Path Validation** | `StateValidator` enforces size caps (`10 MB` backups, `10 MB` custom icons), canonical paths, symlink checks, and safe filenames |
+| **Input & Path Validation** | `StateValidator` enforces size caps (`5 MB` backups, `10 MB` custom icons, `10 MB` third-party JSON imports), canonical symlink resolution, `Backdrops` directory containment, and executable-extension guards on imported pinned files |
 | **Read-Only Legacy Import** | Opens legacy Launchpad SQLite databases strictly read-only (`SQLITE_OPEN_READONLY`) |
 | **Local Atomic Persistence** | Stores state atomically in `~/Library/Application Support/com.151kmh.GlassPad/` with portable JSON export/import |
 
@@ -153,7 +153,7 @@ GlassPad/
 │       ├── UI/                  # LauncherRootView, AppGridView, Tiles, Overlays, Settings Tabs, WhatsNewSheet
 │       └── Windowing/           # LauncherPanel, LauncherWindowController, WindowLevelCoordinator, Snap Preview
 ├── GlassPadShortcut/            # Native LSUIElement Dock Launcher helper target & Info.plist
-├── GlassPadTests/               # 59 XCTest unit tests across 12 suites
+├── GlassPadTests/               # 68 XCTest unit tests across 12 suites
 ├── docs/images/                 # README screenshots & exported app icon
 ├── scripts/
 │   ├── generate_assets.swift    # Procedural Liquid Glass AppIcon, VolumeIcon, and DMG backdrop
@@ -179,7 +179,7 @@ python3 scripts/generate_xcodeproj.py
 # 3. Build & run unit tests (Swift 6 strict concurrency)
 xcodebuild -project GlassPad.xcodeproj -scheme GlassPad -configuration Debug -destination 'platform=macOS' test CODE_SIGN_IDENTITY="-"
 
-# 4. Package Universal Binary (arm64 + x86_64) Release .app and GlassPad-1.3.8-by-151kmh.dmg
+# 4. Package Universal Binary (arm64 + x86_64) Release .app and GlassPad-1.4.0-by-151kmh.dmg
 chmod +x scripts/build_dmg.sh
 ./scripts/build_dmg.sh
 ```
@@ -196,7 +196,7 @@ NOTARY_PROFILE="your-notarytool-keychain-profile" \
 
 ## Version History
 
-See **[CHANGELOG.md](CHANGELOG.md)** for the full **`0.1.0-beta.1` → `0.9.1-rc.2` → `1.0.0` → `1.3.8`** release notes, or view them in-app via **Settings → About → Changelog & Release Notes…**.
+See **[CHANGELOG.md](CHANGELOG.md)** for the full **`0.1.0-beta.1` → `0.9.1-rc.2` → `1.0.0` → `1.4.0`** release notes, or view them in-app via **Settings → About → Changelog & Release Notes…**.
 
 ---
 

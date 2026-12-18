@@ -281,7 +281,6 @@ struct LauncherCategoryBarView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
         }
-        .horizontalEdgeFade(edgeWidth: 26)
         .background(
             CategoryBarWindowRectReader(onRectChange: onRectChange)
         )

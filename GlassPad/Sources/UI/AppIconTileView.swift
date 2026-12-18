@@ -395,7 +395,6 @@ struct AppIconTileView: View, Equatable {
                         .truncationMode(.tail)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: max(92, max(style.tileWidth - 8, iconSize + 24)))
-                        .tileLabelShadow(isFullscreen: style.isFullscreen, isDark: isDark)
 
                     if let folderBadgeName {
                         Text(folderBadgeName)

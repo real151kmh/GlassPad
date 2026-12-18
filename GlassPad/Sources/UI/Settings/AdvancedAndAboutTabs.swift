@@ -297,8 +297,8 @@ struct AboutSettingsTab: View {
     @State private var showWhatsNew = false
 
     var body: some View {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.8"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "24"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "25"
         let copyright = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "© 2026 151kmh. All rights reserved."
 
         return VStack(spacing: 14) {
@@ -344,6 +344,7 @@ struct AboutSettingsTab: View {
         .sheet(isPresented: $showWhatsNew) {
             WhatsNewSheet {
                 showWhatsNew = false
+                store.markWhatsNewSeen()
             }
         }
     }

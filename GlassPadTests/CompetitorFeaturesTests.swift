@@ -69,8 +69,19 @@ final class CompetitorFeaturesTests: XCTestCase {
         XCTAssertTrue(foundPaths.contains("TestUtility"))
         XCTAssertTrue(foundPaths.contains("com.example.TestUtility"))
         XCTAssertTrue(foundPaths.contains("com.example.TestUtility.plist"))
+        // Name-only heuristic matches default unselected; exact bundle ID matches stay selected
+        XCTAssertEqual(found.first(where: { $0.url.lastPathComponent == "TestUtility" })?.isSelected, false)
+        XCTAssertEqual(found.first(where: { $0.url.lastPathComponent == "com.example.TestUtility" })?.isSelected, true)
         // Symlinked Caches/TestUtility must not pull OutsideSecret
         XCTAssertFalse(found.contains { $0.url.resolvingSymlinksInPath().path == outsideSecret.resolvingSymlinksInPath().path })
+
+        // Short (< 5 chars) or generic names must never match unrelated Application Support folders by name
+        try fm.createDirectory(at: fakeLibrary.appendingPathComponent("Application Support/Note", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createDirectory(at: fakeLibrary.appendingPathComponent("Application Support/Cloud", isDirectory: true), withIntermediateDirectories: true)
+        let shortApp = AppItem(id: "com.vendor.note", bundleIdentifier: "com.vendor.note", name: "Note", localizedName: "Note", bundleURL: URL(fileURLWithPath: "/Applications/Note.app"), category: .utilities, addedDate: Date(), version: "1", isSystemApp: false, lastModified: Date())
+        let genericApp = AppItem(id: "com.vendor.cloudapp", bundleIdentifier: "com.vendor.cloudapp", name: "Cloud", localizedName: "Cloud", bundleURL: URL(fileURLWithPath: "/Applications/Cloud.app"), category: .utilities, addedDate: Date(), version: "1", isSystemApp: false, lastModified: Date())
+        XCTAssertTrue(AppUninstallerService.discoverRelatedFiles(for: shortApp, homeLibraryURL: fakeLibrary).isEmpty)
+        XCTAssertTrue(AppUninstallerService.discoverRelatedFiles(for: genericApp, homeLibraryURL: fakeLibrary).isEmpty)
     }
 
     func testThirdPartyLauncherJSONImportAndSafetyValidation() throws {

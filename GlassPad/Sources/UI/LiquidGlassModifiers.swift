@@ -52,38 +52,6 @@ enum HapticFeedback {
     }
 }
 
-/// Adaptive Contrast & Legibility profile refining label shadows, halo contrast, and glass surface readability.
-struct AdaptiveContrastProfile: Sendable {
-    let labelShadowColor: Color
-    let labelShadowRadius: CGFloat
-    let haloFillOpacity: Double
-    let haloBorderOpacity: Double
-
-    static func resolve(
-        colorScheme: ColorScheme,
-        era: GlassEra,
-        translucency: Double,
-        isFullscreen: Bool
-    ) -> AdaptiveContrastProfile {
-        let lowOpacityGlass = translucency < 0.72 || era == .tahoe26
-        if colorScheme == .dark {
-            return AdaptiveContrastProfile(
-                labelShadowColor: Color.black.opacity(isFullscreen || lowOpacityGlass ? 0.52 : 0.34),
-                labelShadowRadius: isFullscreen ? 2.5 : 1.6,
-                haloFillOpacity: lowOpacityGlass ? 0.12 : 0.08,
-                haloBorderOpacity: 0.28
-            )
-        } else {
-            return AdaptiveContrastProfile(
-                labelShadowColor: Color.black.opacity(isFullscreen ? 0.30 : 0.14),
-                labelShadowRadius: isFullscreen ? 1.8 : 0.8,
-                haloFillOpacity: lowOpacityGlass ? 0.22 : 0.14,
-                haloBorderOpacity: 0.34
-            )
-        }
-    }
-}
-
 // MARK: - SwiftUI Native Liquid Glass Era Modifiers
 
 struct LiquidGlassSurfaceModifier<S: InsettableShape>: ViewModifier {
@@ -311,14 +279,6 @@ extension View {
     func glassScrollEdgeFade(topHeight: CGFloat = 12, bottomHeight: CGFloat = 24) -> some View {
         modifier(GlassScrollEdgeFadeModifier(topHeight: topHeight, bottomHeight: bottomHeight))
     }
-
-    func horizontalEdgeFade(edgeWidth: CGFloat = 18) -> some View {
-        modifier(HorizontalEdgeFadeModifier(edgeWidth: edgeWidth))
-    }
-
-    func tileLabelShadow(isFullscreen: Bool, isDark: Bool) -> some View {
-        self
-    }
 }
 
 private struct GlassScrollEdgeFadeModifier: ViewModifier {
@@ -344,14 +304,6 @@ private struct GlassScrollEdgeFadeModifier: ViewModifier {
                 }
             )
         }
-    }
-}
-
-private struct HorizontalEdgeFadeModifier: ViewModifier {
-    let edgeWidth: CGFloat
-
-    func body(content: Content) -> some View {
-        content
     }
 }
 
@@ -767,14 +719,14 @@ final class WindowGlassContainerView: NSView {
                 } else {
                     switch currentEra {
                     case .tahoe26:
-                        let baseDark = currentStyle == .clear ? 0.16 : 0.24
-                        let baseLight = currentStyle == .clear ? 0.10 : 0.16
+                        let baseDark = currentStyle == .clear ? 0.24 : 0.28
+                        let baseLight = currentStyle == .clear ? 0.16 : 0.18
                         dimColor = isDark
                             ? NSColor(red: 0.10, green: 0.13, blue: 0.18, alpha: CGFloat(min(0.84, baseDark + solidityOffset + blurCompensation)))
                             : NSColor(white: 0.99, alpha: CGFloat(min(0.80, baseLight + solidityOffset + blurCompensation)))
                     case .refined27:
-                        let baseDark = currentStyle == .clear ? 0.30 : 0.44
-                        let baseLight = currentStyle == .clear ? 0.18 : 0.28
+                        let baseDark = currentStyle == .clear ? 0.34 : 0.44
+                        let baseLight = currentStyle == .clear ? 0.22 : 0.28
                         dimColor = isDark
                             ? NSColor(white: 0.05, alpha: CGFloat(min(0.88, baseDark + solidityOffset + blurCompensation)))
                             : NSColor(white: 0.97, alpha: CGFloat(min(0.84, baseLight + solidityOffset + blurCompensation)))
@@ -797,8 +749,7 @@ final class WindowGlassContainerView: NSView {
                 glassView.layer?.cornerRadius = corner
                 glassView.layer?.cornerCurve = .continuous
                 glassView.layer?.masksToBounds = corner > 0
-                // Always use single-pass .regular for the full-window backdrop; .clear performs near-zero blur and leaks sharp behind-window text without a costly secondary NSVisualEffectView.
-                glassView.style = .regular
+                glassView.style = (currentStyle == .clear) ? .clear : .regular
                 glassView.tintColor = tintAlpha > 0.01 ? resolvedTint : nil
                 if #available(macOS 27.0, *) {
                     glassView.effectIsInteractive = false

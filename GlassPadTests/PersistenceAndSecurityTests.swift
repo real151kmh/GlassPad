@@ -137,4 +137,46 @@ final class PersistenceAndSecurityTests: XCTestCase {
         XCTAssertThrowsError(try StateValidator.validateSafeCustomIconFilename("script.sh"))
         XCTAssertEqual(try StateValidator.validateSafeCustomIconFilename("icon-123.png"), "icon-123.png")
     }
+
+    @MainActor
+    func testHardenedValidationResolvesSymlinksContainmentAndUpgradeWhatsNew() throws {
+        // 1. validateDirectoryPath canonicalizes symlinks
+        let linkParent = tempDir.appendingPathComponent("LinkTarget", isDirectory: true)
+        let linkURL = tempDir.appendingPathComponent("AliasDir", isDirectory: true)
+        try FileManager.default.createDirectory(at: linkParent, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: linkParent)
+        let validatedDir = try StateValidator.validateDirectoryPath(linkURL.path)
+        XCTAssertEqual(validatedDir, linkParent.resolvingSymlinksInPath().standardizedFileURL.path)
+
+        // 2. Arbitrary external customBackdropPath is stripped and resets to liveWindowBlur; invalid dockShortcutPath is cleared
+        var dirtyState = GlassPadState()
+        dirtyState.preferences.appearance.backdropSource = .customImage
+        dirtyState.preferences.appearance.customBackdropPath = "/etc/passwd"
+        dirtyState.preferences.dockShortcutPath = "/Applications/NotAShortcut.txt"
+        let sanitized = try StateValidator.validateAndSanitize(dirtyState)
+        XCTAssertNil(sanitized.preferences.appearance.customBackdropPath)
+        XCTAssertEqual(sanitized.preferences.appearance.backdropSource, .liveWindowBlur)
+        XCTAssertNil(sanitized.preferences.dockShortcutPath)
+
+        // 3. Executable/script extensions in imported pinned files are rejected
+        var evilPinState = GlassPadState()
+        evilPinState.entries = [.pinned(PinnedItem(kind: .file, title: "Runner", targetPath: "/tmp/evil.sh"))]
+        XCTAssertThrowsError(try StateValidator.validateAndSanitize(evilPinState))
+
+        // 4. Upgrade prompt triggers only when upgraded and clears once marked seen
+        let store = GlassPadStore(
+            discoveryService: AppDiscoveryService(),
+            persistenceService: PersistenceService(stateFileURL: tempDir.appendingPathComponent("upgrade.json")),
+            iconCacheService: IconCacheService()
+        )
+        store.updatePreferences {
+            $0.hasCompletedOnboarding = true
+            $0.lastSeenWhatsNewVersion = "1.3.8"
+        }
+        store.presentWhatsNewIfUpgraded()
+        XCTAssertTrue(store.showWhatsNewSheet)
+        store.markWhatsNewSeen()
+        XCTAssertFalse(store.showWhatsNewSheet)
+        XCTAssertEqual(store.preferences.lastSeenWhatsNewVersion, GlassPadStore.currentAppVersion)
+    }
 }

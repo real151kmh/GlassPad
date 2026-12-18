@@ -54,7 +54,7 @@ struct OnboardingWizardView: View {
                 .padding(.horizontal, 28)
                 .padding(.vertical, 16)
         }
-        .frame(width: 680, height: 572)
+        .frame(minWidth: 640, idealWidth: 680, maxWidth: .infinity, minHeight: 600, idealHeight: 644, maxHeight: .infinity)
         .onAppear {
             installedShortcutURL = DockShortcutManager.resolvedInstalledURL(customPath: store.preferences.dockShortcutPath)
         }

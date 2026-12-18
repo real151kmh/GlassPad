@@ -15,8 +15,9 @@ struct FolderOverlayView: View {
     @State private var editedTitle: String = ""
     @State private var isDropOutsideActive = false
     @State private var currentFolderPage = 0
-    @State private var showNewSubfolderAlert = false
+    @State private var showNewSubfolderSheet = false
     @State private var newSubfolderName = "Subfolder"
+    @State private var selectedSubfolderAppIDs: Set<String> = []
     @FocusState private var titleFieldFocused: Bool
 
     private var activeSubfolder: AppFolder? {
@@ -142,7 +143,8 @@ struct FolderOverlayView: View {
                             if activeSubfolder == nil && folderApps.count >= 2 {
                                 Button {
                                     newSubfolderName = "Subfolder"
-                                    showNewSubfolderAlert = true
+                                    selectedSubfolderAppIDs.removeAll()
+                                    showNewSubfolderSheet = true
                                 } label: {
                                     Label("New Subfolder…", systemImage: "folder.badge.plus")
                                 }
@@ -332,21 +334,30 @@ struct FolderOverlayView: View {
             .shadow(color: .black.opacity(0.28), radius: 22, y: 10)
             .padding(24)
         }
-        .alert("Create Nested Subfolder", isPresented: $showNewSubfolderAlert) {
-            TextField("Subfolder Name", text: $newSubfolderName)
-            Button("Cancel", role: .cancel) {}
-            Button("Create") {
-                if folderApps.count >= 2 {
+        .sheet(isPresented: $showNewSubfolderSheet) {
+            NewSubfolderSheet(
+                parentFolderName: folder.name,
+                apps: folderApps,
+                store: store,
+                subfolderName: $newSubfolderName,
+                selectedAppIDs: $selectedSubfolderAppIDs,
+                onCancel: {
+                    showNewSubfolderSheet = false
+                    selectedSubfolderAppIDs.removeAll()
+                },
+                onCreate: {
+                    let orderedIDs = folderApps
+                        .map(\.id)
+                        .filter { selectedSubfolderAppIDs.contains($0) }
                     _ = store.createSubfolder(
                         in: folder.id,
-                        draggingAppID: folderApps[1].id,
-                        ontoAppID: folderApps[0].id,
+                        appIDs: orderedIDs,
                         name: newSubfolderName
                     )
+                    showNewSubfolderSheet = false
+                    selectedSubfolderAppIDs.removeAll()
                 }
-            }
-        } message: {
-            Text("Creates a subfolder inside \"\(folder.name)\" (max 2 nesting levels).")
+            )
         }
         .onAppear {
             editedTitle = displayedFolder.name
@@ -766,5 +777,69 @@ private struct FolderPerimeterDropDelegate: DropDelegate {
         }
         dragCoordinator.finishSuccessfulDrop(store: store)
         return true
+    }
+}
+
+private struct NewSubfolderSheet: View {
+    let parentFolderName: String
+    let apps: [AppItem]
+    let store: GlassPadStore
+    @Binding var subfolderName: String
+    @Binding var selectedAppIDs: Set<String>
+    let onCancel: () -> Void
+    let onCreate: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("New Subfolder in \"\(parentFolderName)\"")
+                    .font(.headline)
+                Text("Choose at least 2 apps (max 2 nesting levels).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Subfolder Name", text: $subfolderName)
+                    .textFieldStyle(.roundedBorder)
+                Text(selectedAppIDs.count >= 2 ? "\(selectedAppIDs.count) selected" : "Select 2+ apps")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(selectedAppIDs.count >= 2 ? Color.accentColor : Color.secondary)
+            }
+
+            List(apps) { app in
+                Toggle(
+                    isOn: Binding(
+                        get: { selectedAppIDs.contains(app.id) },
+                        set: { checked in
+                            if checked {
+                                selectedAppIDs.insert(app.id)
+                            } else {
+                                selectedAppIDs.remove(app.id)
+                            }
+                        }
+                    )
+                ) {
+                    HStack(spacing: 10) {
+                        AsyncAppIconView(app: app, store: store, size: 24)
+                        Text(store.displayName(for: app))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .frame(height: 260)
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Create Subfolder", action: onCreate)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selectedAppIDs.count < 2)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
     }
 }

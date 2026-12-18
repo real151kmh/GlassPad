@@ -100,7 +100,7 @@ struct GesturesSettingsTab: View {
                         .padding(.vertical, 4)
                     }
                 } else {
-                    Text("Turn on global trackpad gestures above to bind 3/4/5-finger pinches, taps, or swipes. Permissions are only requested when enabled.")
+                    Text("Turn on global trackpad gestures above to bind 4- or 5-finger pinches, taps, or swipes. Permissions are only requested when enabled.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

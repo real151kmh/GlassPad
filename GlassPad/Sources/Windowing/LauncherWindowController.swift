@@ -62,7 +62,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
     private let snapGuideOverlay = CenterSnapGuideOverlay()
     private let frameAnimator = DisplayLinkWindowFrameAnimator()
     private let alphaAnimator = DisplayLinkWindowAlphaAnimator()
-    private let refreshBooster = ProMotionRefreshBooster()
     private var defaultFloatingSize: NSSize {
         let preset = MacOSLauncherPreset.forEra(store.preferences.appearance.glassEra)
         return NSSize(width: preset.defaultWindowSize.width, height: preset.defaultWindowSize.height)
@@ -377,7 +376,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         pinchWatchdogTask = nil
         panel?.cancelBatterySaverScrollThrottle()
         removeOutsideClickMonitor()
-        refreshBooster.stop()
         isUserDraggingWindow = false
         isSnappingToCenter = false
         isApplyingDynamicHeight = false
@@ -873,7 +871,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
             armedSnapTargetFrame = nil
             isSnappingToCenter = true
-            refreshBooster.boost(for: 0.35, on: panel)
 
             HapticFeedback.perform(
                 .alignment,
@@ -910,15 +907,12 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         armedSnapTargetFrame = nil
         frameAnimator.cancel(invokeCompletion: false)
         isSnappingToCenter = false
-        refreshBooster.boost(for: 0.50, on: panel)
     }
 
     func handleFloatingDragMoved(proposedOrigin: NSPoint, cursorLocation: NSPoint) {
         guard appliedPresentationMode == .floating,
               isPanelVisible,
               let panel else { return }
-
-        refreshBooster.boost(for: 0.35, on: panel)
 
         guard let screen = screenContaining(point: cursorLocation) ?? panel.screen ?? NSScreen.main else {
             return
@@ -989,7 +983,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
 
         if let targetFrame {
             isSnappingToCenter = true
-            refreshBooster.boost(for: 0.40, on: panel)
             HapticFeedback.perform(
                 .alignment,
                 enabled: store.preferences.appearance.hapticFeedbackEnabled && !PowerStateMonitor.shared.effectiveProfile.disableHaptics
@@ -1522,9 +1515,6 @@ final class LauncherWindowController: NSObject, NSWindowDelegate {
         }
         createdPanel.onIndirectTouchEvent = { [weak self] event in
             self?.gestureEngine.handleLocalTouchEvent(event)
-        }
-        createdPanel.onScrollWheelActivity = { [weak self, weak createdPanel] in
-            self?.refreshBooster.boost(for: 0.65, on: createdPanel)
         }
         createdPanel.isTextEditingFolderTitle = { [weak self] in
             self?.isEditingFolderTitleCheck?() ?? false

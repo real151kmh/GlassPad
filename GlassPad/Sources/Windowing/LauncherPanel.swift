@@ -196,7 +196,6 @@ final class LauncherPanel: NSPanel {
     var onHorizontalSwipe: ((Int) -> Void)?
     var onCommandHoldChanged: ((Bool) -> Void)?
     var onIndirectTouchEvent: ((NSEvent) -> Void)?
-    var onScrollWheelActivity: (() -> Void)?
 
     var isTextEditingFolderTitle: (() -> Bool)?
     var isSearchQueryEmpty: (() -> Bool)?

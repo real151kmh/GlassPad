@@ -555,16 +555,6 @@ final class CenterSnapGuideOverlay {
     }
 }
 
-/// Adaptive refresh helper; native `NSScrollView` drives ProMotion organically without forcing GPU clocks to 120Hz.
-@MainActor
-final class ProMotionRefreshBooster: NSObject {
-    func boost(for duration: TimeInterval, on window: NSWindow?) {
-        // Intentional no-op: pinning a background CADisplayLink to 120Hz spikes GPU utilization >30% on M-series Macs.
-    }
-
-    func stop() {}
-}
-
 /// Tracks active `.scrollWheel` gestures so grid tiles suppress expensive hover-enter animations during fast scrolling.
 @MainActor
 enum LiveScrollGate {
@@ -664,6 +654,13 @@ final class DisplayLinkWindowFrameAnimator: NSObject {
         if invokeCompletion {
             finish?()
         }
+    }
+
+    static func easedProgress(linear: Double, useEaseIn: Bool) -> Double {
+        let clamped = min(max(linear, 0.0), 1.0)
+        return useEaseIn
+            ? (clamped * clamped)
+            : (1.0 - pow(1.0 - clamped, 3.0))
     }
 
     @objc private func handleTick(_ link: CADisplayLink) {
@@ -790,6 +787,13 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
         }
     }
 
+    static func easedProgress(linear: Double, useEaseIn: Bool) -> Double {
+        let clamped = min(max(linear, 0.0), 1.0)
+        return useEaseIn
+            ? (clamped * clamped)
+            : (1.0 - pow(1.0 - clamped, 3.0))
+    }
+
     @objc private func handleTick(_ link: CADisplayLink) {
         guard let window else {
             cancel(invokeCompletion: false)
@@ -809,9 +813,7 @@ final class DisplayLinkWindowAlphaAnimator: NSObject {
             return
         }
         lastRenderedTimestamp = link.timestamp
-        let eased = useEaseIn
-            ? (1.0 - (1.0 - linear) * (1.0 - linear))
-            : (1.0 - pow(1.0 - linear, 3.0))
+        let eased = Self.easedProgress(linear: linear, useEaseIn: useEaseIn)
         let progressCallback = onProgress
         window.alphaValue = fromAlpha + (toAlpha - fromAlpha) * CGFloat(eased)
         progressCallback?(CGFloat(eased))

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Observation
@@ -118,6 +119,12 @@ final class DragCoordinator {
     /// App ID currently dwelling in the 350ms spring-loaded folder-creation zone.
     private(set) var dwellingFolderTargetAppID: String?
     private(set) var isFolderDwellReady: Bool = false
+
+    var watchdogTimeoutSeconds: TimeInterval = 4.0
+
+    var isPrimaryMouseButtonDown: @MainActor () -> Bool = {
+        (NSEvent.pressedMouseButtons & 1) != 0
+    }
 
     private var dwellTask: Task<Void, Never>?
     private var watchdogTask: Task<Void, Never>?
@@ -261,11 +268,17 @@ final class DragCoordinator {
 
     private func armWatchdog(store: GlassPadStore) {
         watchdogTask?.cancel()
+        let interval = max(0.02, watchdogTimeoutSeconds)
         watchdogTask = Task { @MainActor [weak self] in
-            // If drag ends outside any drop zone, roll back cleanly after inactivity
-            try? await Task.sleep(for: .seconds(4.0))
-            guard !Task.isCancelled, let self, self.isDragging else { return }
-            self.cancelAndRollback(store: store)
+            // Roll back only after inactivity when the mouse button is no longer held (e.g. released outside any drop target).
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled, let self, self.isDragging else { return }
+                if !self.isPrimaryMouseButtonDown() {
+                    self.cancelAndRollback(store: store)
+                    return
+                }
+            }
         }
     }
 }

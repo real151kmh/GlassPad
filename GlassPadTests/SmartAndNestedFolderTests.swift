@@ -151,4 +151,44 @@ final class SmartAndNestedFolderTests: XCTestCase {
         XCTAssertEqual(sanitizedRoot.subfolders.count, 1)
         XCTAssertTrue(sanitizedRoot.subfolders[0].subfolders.isEmpty)
     }
+
+    func testMultiAppSubfolderCreationAndAlphabeticalSubfolderSorting() throws {
+        let store = GlassPadStore(
+            discoveryService: AppDiscoveryService(),
+            persistenceService: PersistenceService(
+                stateFileURL: FileManager.default.temporaryDirectory.appendingPathComponent("GlassPadSubfolderSortTest-\(UUID().uuidString).json")
+            ),
+            iconCacheService: IconCacheService()
+        )
+        let apps = ["Zebra", "Alpha", "Mango", "Beta"].enumerated().map { idx, name in
+            AppItem(
+                id: "com.test.\(name.lowercased())",
+                bundleIdentifier: "com.test.\(name.lowercased())",
+                name: name,
+                localizedName: name,
+                bundleURL: URL(fileURLWithPath: "/Applications/\(name).app"),
+                category: .utilities,
+                addedDate: Date(timeIntervalSince1970: Double(idx + 1)),
+                version: "1.0",
+                isSystemApp: false,
+                lastModified: Date()
+            )
+        }
+        store.reconcileDiscoveredApps(apps)
+        let parent = try XCTUnwrap(store.createNewFolder(name: "Suite", appIDs: apps.map(\.id)))
+        let sub = try XCTUnwrap(
+            store.createSubfolder(
+                in: parent.id,
+                appIDs: ["com.test.zebra", "com.test.mango", "com.test.alpha"],
+                name: "Selected"
+            )
+        )
+        XCTAssertEqual(sub.appIDs, ["com.test.zebra", "com.test.mango", "com.test.alpha"])
+
+        store.sortFolderAlphabetically(id: sub.id)
+        let updatedParent = try XCTUnwrap(store.entries.first(where: { $0.folder?.id == parent.id })?.folder)
+        let sortedSub = try XCTUnwrap(updatedParent.subfolders.first(where: { $0.id == sub.id }))
+        XCTAssertEqual(sortedSub.appIDs, ["com.test.alpha", "com.test.mango", "com.test.zebra"])
+        XCTAssertEqual(updatedParent.appIDs, ["com.test.beta"])
+    }
 }

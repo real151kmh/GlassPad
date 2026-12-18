@@ -1,4 +1,6 @@
 import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
 import Foundation
 import IOKit
 
@@ -110,6 +112,16 @@ enum AppLauncherService {
     static func executeQuickCommand(_ command: QuickSystemCommand) {
         switch command {
         case .lockScreen:
+            if AXIsProcessTrusted(),
+               let source = CGEventSource(stateID: .hidSystemState),
+               let keyDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_Q), keyDown: true),
+               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_Q), keyDown: false) {
+                keyDown.flags = [.maskControl, .maskCommand]
+                keyUp.flags = [.maskControl, .maskCommand]
+                keyDown.post(tap: .cgSessionEventTap)
+                keyUp.post(tap: .cgSessionEventTap)
+                return
+            }
             let screenSaverURL = URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
             guard FileManager.default.fileExists(atPath: screenSaverURL.path) else { return }
             let config = NSWorkspace.OpenConfiguration()
@@ -124,13 +136,37 @@ enum AppLauncherService {
             }
 
         case .emptyTrash:
-            let fm = FileManager.default
-            let trashURL = fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
-            guard let items = try? fm.contentsOfDirectory(at: trashURL, includingPropertiesForKeys: nil) else {
-                return
-            }
-            for item in items {
-                try? fm.removeItem(at: item)
+            Task.detached(priority: .utility) {
+                let fm = FileManager.default
+                var trashDirs: [URL] = [
+                    fm.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true),
+                ]
+                if let mountedVolumes = fm.mountedVolumeURLs(
+                    includingResourceValuesForKeys: nil,
+                    options: [.skipHiddenVolumes]
+                ) {
+                    for volume in mountedVolumes {
+                        if let volTrash = try? fm.url(
+                            for: .trashDirectory,
+                            in: .userDomainMask,
+                            appropriateFor: volume,
+                            create: false
+                        ) {
+                            trashDirs.append(volTrash)
+                        }
+                    }
+                }
+                var seenDirs: Set<String> = []
+                for trashURL in trashDirs {
+                    let canonical = trashURL.resolvingSymlinksInPath().standardizedFileURL
+                    guard seenDirs.insert(canonical.path).inserted,
+                          let items = try? fm.contentsOfDirectory(at: canonical, includingPropertiesForKeys: nil) else {
+                        continue
+                    }
+                    for item in items where item.lastPathComponent != ".DS_Store" {
+                        try? fm.removeItem(at: item)
+                    }
+                }
             }
         }
     }

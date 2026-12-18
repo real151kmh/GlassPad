@@ -420,7 +420,6 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
     var showRunningIndicators: Bool = true
     var showCategoryBar: Bool = true
     var showNewAppBadges: Bool = true
-    var showBottomStatusBar: Bool = false
     var showFavoritesShelf: Bool = false
     var favoritesShelfPosition: FavoritesShelfPosition = .top
     var quickAccessMode: QuickAccessMode = .smartMix
@@ -441,7 +440,7 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
         case gridColumns, gridRows, gridSpacing, iconSize
         case showLabels, labelLineLimit, labelFontSize, labelWeight, fontChoice, accentMode
         case showRunningIndicators, showCategoryBar, showNewAppBadges
-        case showBottomStatusBar, showFavoritesShelf, favoritesShelfPosition
+        case showFavoritesShelf, favoritesShelfPosition
         case quickAccessMode, backdropSource, customBackdropPath, backdropImageBlur
         case hapticFeedbackEnabled
     }
@@ -474,7 +473,6 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
         showRunningIndicators = try c.decodeIfPresent(Bool.self, forKey: .showRunningIndicators) ?? d.showRunningIndicators
         showCategoryBar = try c.decodeIfPresent(Bool.self, forKey: .showCategoryBar) ?? d.showCategoryBar
         showNewAppBadges = try c.decodeIfPresent(Bool.self, forKey: .showNewAppBadges) ?? d.showNewAppBadges
-        showBottomStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showBottomStatusBar) ?? d.showBottomStatusBar
         showFavoritesShelf = try c.decodeIfPresent(Bool.self, forKey: .showFavoritesShelf) ?? d.showFavoritesShelf
         favoritesShelfPosition = try c.decodeIfPresent(FavoritesShelfPosition.self, forKey: .favoritesShelfPosition) ?? d.favoritesShelfPosition
         quickAccessMode = try c.decodeIfPresent(QuickAccessMode.self, forKey: .quickAccessMode) ?? d.quickAccessMode

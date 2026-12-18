@@ -25,11 +25,12 @@ struct LayoutUndoSnapshot: Equatable, Sendable {
 @MainActor
 @Observable
 final class GlassPadStore {
-    static let currentAppVersion = "1.3.8"
+    static let currentAppVersion = "1.4.0"
 
     // MARK: - Persisted Domain State
     private(set) var allApps: [AppItem] = []
     private(set) var appsByID: [String: AppItem] = [:]
+    private var persistedKnownAppsByID: [String: AppItem] = [:]
     var entries: [LauncherEntry] = []
     var hiddenAppIDs: Set<String> = []
     var favoriteAppIDs: Set<String> = []
@@ -205,23 +206,7 @@ final class GlassPadStore {
                 restoreAppFromTombstone(tombstone)
                 restoredFromTombstoneIDs.insert(tombstone.appID)
             } else if AppDiscoveryService.isExternalVolumeUnmounted(path: tombstone.lastKnownApp.bundleURL.path) {
-                var unmountedApp = tombstone.lastKnownApp
-                unmountedApp = AppItem(
-                    id: unmountedApp.id,
-                    bundleIdentifier: unmountedApp.bundleIdentifier,
-                    name: unmountedApp.name,
-                    localizedName: unmountedApp.localizedName,
-                    bundleURL: unmountedApp.bundleURL,
-                    category: unmountedApp.category,
-                    addedDate: unmountedApp.addedDate,
-                    version: unmountedApp.version,
-                    buildVersion: unmountedApp.buildVersion,
-                    architecture: unmountedApp.architecture,
-                    kind: unmountedApp.kind,
-                    isSystemApp: unmountedApp.isSystemApp,
-                    isUnmountedVolume: true,
-                    lastModified: unmountedApp.lastModified
-                )
+                let unmountedApp = Self.makeUnmountedPlaceholder(from: tombstone.lastKnownApp)
                 lookup[unmountedApp.id] = unmountedApp
                 mergedApps.append(unmountedApp)
                 remainingTombstones.append(tombstone)
@@ -231,7 +216,7 @@ final class GlassPadStore {
         }
 
         // Create tombstones for apps that existed in spaces/entries previously and just vanished
-        let previousKnownByID = appsByID
+        let previousKnownByID = persistedKnownAppsByID.merging(appsByID) { _, current in current }
         for sIdx in spaces.indices {
             let space = spaces[sIdx]
             for (rootIdx, entry) in space.entries.enumerated() {
@@ -255,6 +240,11 @@ final class GlassPadStore {
                                 lastKnownApp: prevApp
                             )
                         )
+                        if AppDiscoveryService.isExternalVolumeUnmounted(path: prevApp.bundleURL.path) {
+                            let unmountedApp = Self.makeUnmountedPlaceholder(from: prevApp)
+                            lookup[unmountedApp.id] = unmountedApp
+                            mergedApps.append(unmountedApp)
+                        }
                     }
                 case .folder(let folder):
                     for (mIdx, appID) in folder.appIDs.enumerated() where lookup[appID] == nil {
@@ -275,6 +265,11 @@ final class GlassPadStore {
                                     lastKnownApp: prevApp
                                 )
                             )
+                            if AppDiscoveryService.isExternalVolumeUnmounted(path: prevApp.bundleURL.path) {
+                                let unmountedApp = Self.makeUnmountedPlaceholder(from: prevApp)
+                                lookup[unmountedApp.id] = unmountedApp
+                                mergedApps.append(unmountedApp)
+                            }
                         }
                     }
                     for sub in folder.subfolders {
@@ -296,6 +291,11 @@ final class GlassPadStore {
                                         lastKnownApp: prevApp
                                     )
                                 )
+                                if AppDiscoveryService.isExternalVolumeUnmounted(path: prevApp.bundleURL.path) {
+                                    let unmountedApp = Self.makeUnmountedPlaceholder(from: prevApp)
+                                    lookup[unmountedApp.id] = unmountedApp
+                                    mergedApps.append(unmountedApp)
+                                }
                             }
                         }
                     }
@@ -310,6 +310,11 @@ final class GlassPadStore {
             displayName(for: $0).localizedCaseInsensitiveCompare(displayName(for: $1)) == .orderedAscending
         }
         appsByID = lookup
+        var refreshedKnown = lookup
+        for tombstone in remainingTombstones where refreshedKnown[tombstone.appID] == nil {
+            refreshedKnown[tombstone.appID] = tombstone.lastKnownApp
+        }
+        persistedKnownAppsByID = refreshedKnown
         let validIDs = Set(lookup.keys)
 
         // Reconcile every Space's entries
@@ -397,6 +402,25 @@ final class GlassPadStore {
         }
 
         scheduleSave()
+    }
+
+    private static func makeUnmountedPlaceholder(from app: AppItem) -> AppItem {
+        AppItem(
+            id: app.id,
+            bundleIdentifier: app.bundleIdentifier,
+            name: app.name,
+            localizedName: app.localizedName,
+            bundleURL: app.bundleURL,
+            category: app.category,
+            addedDate: app.addedDate,
+            version: app.version,
+            buildVersion: app.buildVersion,
+            architecture: app.architecture,
+            kind: app.kind,
+            isSystemApp: app.isSystemApp,
+            isUnmountedVolume: true,
+            lastModified: app.lastModified
+        )
     }
 
     private func restoreAppFromTombstone(_ tombstone: AppTombstone) {
@@ -560,6 +584,15 @@ final class GlassPadStore {
         updatePreferences { prefs in
             prefs.viewDisplayStyle = prefs.viewDisplayStyle == .grid ? .list : .grid
         }
+    }
+
+    func presentWhatsNewIfUpgraded() {
+        guard preferences.hasCompletedOnboarding,
+              let lastSeen = preferences.lastSeenWhatsNewVersion,
+              lastSeen != Self.currentAppVersion else {
+            return
+        }
+        showWhatsNewSheet = true
     }
 
     func markWhatsNewSeen() {
@@ -778,19 +811,36 @@ final class GlassPadStore {
     }
 
     func sortFolderAlphabetically(id folderID: UUID) {
-        guard let idx = entries.firstIndex(where: { $0.folder?.id == folderID }),
-              case .folder(var folder) = entries[idx] else {
+        if let idx = entries.firstIndex(where: { $0.folder?.id == folderID }),
+           case .folder(var folder) = entries[idx] {
+            pushUndo(label: "Sort Folder A–Z")
+            folder.appIDs.sort { lhs, rhs in
+                let lName = appsByID[lhs].map { displayName(for: $0) } ?? lhs
+                let rName = appsByID[rhs].map { displayName(for: $0) } ?? rhs
+                return lName.localizedCaseInsensitiveCompare(rName) == .orderedAscending
+            }
+            entries[idx] = .folder(folder)
+            syncActiveSpaceBack()
+            scheduleSave()
             return
         }
-        pushUndo(label: "Sort Folder A–Z")
-        folder.appIDs.sort { lhs, rhs in
-            let lName = appsByID[lhs].map { displayName(for: $0) } ?? lhs
-            let rName = appsByID[rhs].map { displayName(for: $0) } ?? rhs
-            return lName.localizedCaseInsensitiveCompare(rName) == .orderedAscending
+
+        for pIdx in entries.indices {
+            guard case .folder(var parent) = entries[pIdx],
+                  let sIdx = parent.subfolders.firstIndex(where: { $0.id == folderID }) else {
+                continue
+            }
+            pushUndo(label: "Sort Subfolder A–Z")
+            parent.subfolders[sIdx].appIDs.sort { lhs, rhs in
+                let lName = appsByID[lhs].map { displayName(for: $0) } ?? lhs
+                let rName = appsByID[rhs].map { displayName(for: $0) } ?? rhs
+                return lName.localizedCaseInsensitiveCompare(rName) == .orderedAscending
+            }
+            entries[pIdx] = .folder(parent)
+            syncActiveSpaceBack()
+            scheduleSave()
+            return
         }
-        entries[idx] = .folder(folder)
-        syncActiveSpaceBack()
-        scheduleSave()
     }
 
     func dissolveFolder(_ folderID: UUID) {
@@ -1702,6 +1752,7 @@ final class GlassPadStore {
             spaces: spaces,
             activeSpaceID: activeSpaceID,
             tombstones: tombstones,
+            knownAppsByID: persistedKnownAppsByID,
             recentDroppedFiles: recentDroppedFiles,
             preferences: preferences
         )
@@ -1756,6 +1807,7 @@ final class GlassPadStore {
         categoryOrder = state.categoryOrder
         themeProfiles = state.themeProfiles
         tombstones = state.tombstones
+        persistedKnownAppsByID = state.knownAppsByID
         recentDroppedFiles = state.recentDroppedFiles
         preferences = state.preferences
     }

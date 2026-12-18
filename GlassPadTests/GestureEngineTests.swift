@@ -850,79 +850,41 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(v3.triggered, .pinchIn4)
     }
 
-    func testPalmClassifierUsesAreaShapeIntentAndStickiness() {
-        func finger(_ id: Int, _ x: CGFloat, _ y: CGFloat) -> TouchContact {
-            TouchContact(id: id, position: CGPoint(x: x, y: y), area: 1.0, major: 1.0, minor: 0.9)
-        }
-        let hand = [finger(1, 0.40, 0.50), finger(2, 0.50, 0.52), finger(3, 0.60, 0.50)]
+    func testEdgeOnlyPalmFilterPreservesThumbInActiveZonePinch() {
+        // An edge contact far from the cluster is filtered out, while active 4- and 5-finger pinches stay intact.
+        let fiveWithEdgePalm = [
+            CGPoint(x: 0.20, y: 0.25),
+            CGPoint(x: 0.78, y: 0.25),
+            CGPoint(x: 0.22, y: 0.78),
+            CGPoint(x: 0.76, y: 0.78),
+            CGPoint(x: 0.02, y: 0.02),
+        ]
+        let filtered = TouchGestureAnalyzer.filterPalmPoints(fiveWithEdgePalm)
+        XCTAssertEqual(filtered.count, 4)
+        XCTAssertFalse(filtered.contains(CGPoint(x: 0.02, y: 0.02)))
 
-        // Surface area: an oversized contact inside the finger cluster is still rejected.
-        var area = PalmClassifier()
-        let bigPalm = TouchContact(id: 9, position: CGPoint(x: 0.50, y: 0.40), area: 4.5, major: 1.1, minor: 1.0)
-        let accepted = area.accept(hand + [bigPalm], timestamp: 1.0)
-        XCTAssertEqual(accepted.map(\.id).sorted(), [1, 2, 3])
-
-        // Shape: strongly elongated contact is rejected even with normal area.
-        var shape = PalmClassifier()
-        let elongated = TouchContact(id: 8, position: CGPoint(x: 0.50, y: 0.40), area: 1.2, major: 3.2, minor: 1.0)
-        XCTAssertFalse(shape.accept(hand + [elongated], timestamp: 1.0).contains { $0.id == 8 })
-
-        // Edge palm: an isolated contact in the bottom/side edge zone is rejected.
-        var edge = PalmClassifier()
-        let edgePalm = TouchContact(id: 7, position: CGPoint(x: 0.03, y: 0.03), area: 1.0, major: 1.0, minor: 0.9)
-        let withEdge = edge.accept(hand + [edgePalm], timestamp: 1.0)
-        XCTAssertFalse(withEdge.contains { $0.id == 7 })
-        XCTAssertEqual(withEdge.count, 3)
-
-        // Stickiness: once judged a palm, it stays rejected even after it moves and shrinks.
-        var sticky = PalmClassifier()
-        _ = sticky.accept(hand + [bigPalm], timestamp: 1.0)
-        let movedPalm = TouchContact(id: 9, position: CGPoint(x: 0.52, y: 0.43), area: 1.0, major: 1.0, minor: 0.9)
-        XCTAssertFalse(sticky.accept(hand + [movedPalm], timestamp: 1.1).contains { $0.id == 9 })
-
-        // No geometry available: three plain fingers are always accepted.
-        var plain = PalmClassifier()
-        let bare = hand.map { TouchContact(id: $0.id, position: $0.position) }
-        XCTAssertEqual(plain.accept(bare, timestamp: 1.0).count, 3)
-
-        // The analyzer accepts a 4-finger pinch even when one touch (e.g. a thumb) has a larger contact area.
+        // A 4-finger pinch where one finger/thumb sits well inside the active trackpad zone succeeds reliably.
         var analyzer = TouchGestureAnalyzer()
         var config = GestureConfiguration()
         config.globalTrackpadGesturesEnabled = true
-        config.enabledGestures = [.pinchIn4]
-        let thumbSpread = TouchContact(id: 1, position: CGPoint(x: 0.20, y: 0.20), area: 5.0, major: 2.0, minor: 1.5)
-        let thumbPinched = TouchContact(id: 1, position: CGPoint(x: 0.45, y: 0.44), area: 5.0, major: 2.0, minor: 1.5)
-        let spread = [thumbSpread, finger(2, 0.80, 0.20), finger(3, 0.20, 0.80), finger(4, 0.80, 0.80)]
-        let pinched = [thumbPinched, finger(2, 0.55, 0.44), finger(3, 0.45, 0.52), finger(4, 0.55, 0.52)]
-        _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, contacts: spread), config: config, isLauncherOpen: false)
-        let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, contacts: pinched), config: config, isLauncherOpen: false)
-        let end = analyzer.process(frame: TouchFrame(timestamp: 5.15, contacts: []), config: config, isLauncherOpen: false)
+        config.enabledGestures = [.pinchIn4, .pinchIn5]
+
+        let spread4 = [
+            CGPoint(x: 0.16, y: 0.20), // thumb lower-left inside active zone
+            CGPoint(x: 0.42, y: 0.76),
+            CGPoint(x: 0.62, y: 0.80),
+            CGPoint(x: 0.82, y: 0.72),
+        ]
+        let pinched4 = [
+            CGPoint(x: 0.42, y: 0.42),
+            CGPoint(x: 0.48, y: 0.56),
+            CGPoint(x: 0.55, y: 0.57),
+            CGPoint(x: 0.60, y: 0.53),
+        ]
+        _ = analyzer.process(frame: TouchFrame(timestamp: 5.0, points: spread4), config: config, isLauncherOpen: false)
+        let mid = analyzer.process(frame: TouchFrame(timestamp: 5.1, points: pinched4), config: config, isLauncherOpen: false)
+        let end = analyzer.process(frame: TouchFrame(timestamp: 5.15, points: []), config: config, isLauncherOpen: false)
         XCTAssertNotNil(mid.interactivePinch)
         XCTAssertEqual(end.triggered, .pinchIn4)
-    }
-
-    func testContactAreaMatcherDetectsOrientationAndRejectsBadMatches() {
-        let items: [(id: Int, point: CGPoint)] = [
-            (1, CGPoint(x: 0.30, y: 0.70)),
-            (2, CGPoint(x: 0.60, y: 0.75)),
-            (3, CGPoint(x: 0.50, y: 0.20)),
-        ]
-        // Hardware samples with flipped Y still match and carry area.
-        let flipped = items.enumerated().map { index, item in
-            ContactSample(x: Float(item.point.x), y: Float(1 - item.point.y), size: Float(1 + index), major: 1, minor: 1)
-        }
-        let matched = ContactAreaMatcher.enrich(items: items, samples: flipped)
-        XCTAssertEqual(matched.compactMap(\.area), [1, 2, 3])
-
-        // Same orientation also matches.
-        let straight = items.enumerated().map { index, item in
-            ContactSample(x: Float(item.point.x), y: Float(item.point.y), size: Float(4 + index), major: 1, minor: 1)
-        }
-        XCTAssertEqual(ContactAreaMatcher.enrich(items: items, samples: straight).compactMap(\.area), [4, 5, 6])
-
-        // Unrelated samples yield no area, never a wrong one.
-        let unrelated = [ContactSample(x: 0.95, y: 0.95, size: 9, major: 1, minor: 1)]
-        XCTAssertTrue(ContactAreaMatcher.enrich(items: items, samples: unrelated).allSatisfy { $0.area == nil })
-        XCTAssertTrue(ContactAreaMatcher.enrich(items: items, samples: []).allSatisfy { $0.area == nil })
     }
 }

@@ -115,7 +115,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onComplete: { [weak self] markCompleted, shouldOpenLauncher in
                 guard let self else { return }
                 if markCompleted && !self.store.preferences.hasCompletedOnboarding {
-                    self.store.updatePreferences { $0.hasCompletedOnboarding = true }
+                    self.store.updatePreferences {
+                        $0.hasCompletedOnboarding = true
+                        $0.lastSeenWhatsNewVersion = GlassPadStore.currentAppVersion
+                    }
                 }
                 self.syncActivationPolicy()
                 if shouldOpenLauncher {
@@ -209,6 +212,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.openSettings()
             } else {
                 self.launcherController?.show()
+            }
+
+            if !forceShowOnboarding && self.store.preferences.hasCompletedOnboarding {
+                self.store.presentWhatsNewIfUpgraded()
             }
         }
     }

@@ -138,6 +138,41 @@ extension GlassPadStore {
     // MARK: - Nested Subfolders (Strict Max Depth = 2)
 
     @discardableResult
+    func createSubfolder(in parentFolderID: UUID, appIDs: [String], name: String = "Subfolder") -> AppFolder? {
+        guard let pIdx = entries.firstIndex(where: { $0.folder?.id == parentFolderID }),
+              case .folder(var parent) = entries[pIdx] else {
+            return nil
+        }
+
+        var seen: Set<String> = []
+        let uniqueIDs = appIDs.filter { parent.appIDs.contains($0) && seen.insert($0).inserted }
+        guard uniqueIDs.count >= 2 else {
+            return nil
+        }
+
+        pushUndo(label: "Create Subfolder")
+        let selectedSet = Set(uniqueIDs)
+        parent.appIDs.removeAll { selectedSet.contains($0) }
+        entries[pIdx] = .folder(parent)
+        for appID in uniqueIDs {
+            removeAppReferenceEverywhere(appID)
+        }
+
+        guard let updatedIdx = entries.firstIndex(where: { $0.folder?.id == parentFolderID }),
+              case .folder(var refreshedParent) = entries[updatedIdx] else {
+            return nil
+        }
+
+        let cleanName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(StateValidator.maxTitleLength))
+        let sub = AppFolder(name: cleanName.isEmpty ? "Subfolder" : cleanName, appIDs: uniqueIDs)
+        refreshedParent.subfolders.append(sub)
+        entries[updatedIdx] = .folder(refreshedParent)
+        syncActiveSpaceBack()
+        scheduleSave()
+        return sub
+    }
+
+    @discardableResult
     func createSubfolder(in parentFolderID: UUID, draggingAppID: String, ontoAppID targetAppID: String, name: String = "Subfolder") -> AppFolder? {
         guard draggingAppID != targetAppID,
               let pIdx = entries.firstIndex(where: { $0.folder?.id == parentFolderID }),

@@ -54,8 +54,13 @@ actor BackdropImageService {
         case .desktopWallpaper:
             resolvedURL = screenWallpaperURL?.standardizedFileURL
         case .customImage:
-            if let customPath, !customPath.isEmpty {
-                resolvedURL = URL(fileURLWithPath: customPath).standardizedFileURL
+            if let customPath,
+               !customPath.isEmpty,
+               let backdropsDir = try? Self.backdropsDirectoryURL() {
+                let candidate = URL(fileURLWithPath: customPath).resolvingSymlinksInPath().standardizedFileURL
+                let basePrefix = backdropsDir.resolvingSymlinksInPath().standardizedFileURL.path
+                let normalizedPrefix = basePrefix.hasSuffix("/") ? basePrefix : basePrefix + "/"
+                resolvedURL = candidate.path.hasPrefix(normalizedPrefix) ? candidate : nil
             } else {
                 resolvedURL = nil
             }
